@@ -12,14 +12,18 @@ const TABS = [
   { href: "/lab/published", label: "Published",    dot: "var(--moss)"  },
 ];
 
-import { Menu, Settings } from "lucide-react";
+import { useState } from "react";
+import { Menu, Settings, Bell, Search } from "lucide-react";
 import { useLabShell } from "@/components/lab/LabShellClient";
+import { NotificationDrawer } from "./NotificationDrawer";
+import { CommandPalette } from "./CommandPalette";
 
 interface LabTopBarProps { userInitial?: string; streak?: number; }
 
 export function LabTopBar({ userInitial = "SK", streak = 0 }: LabTopBarProps) {
   const pathname = usePathname();
   const { navOpen, setNavOpen, panelOpen, setPanelOpen, hasPanel } = useLabShell();
+  const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
 
   return (
     <header className="lab-topbar">
@@ -76,6 +80,53 @@ export function LabTopBar({ userInitial = "SK", streak = 0 }: LabTopBarProps) {
           <span>Saved</span>
         </div>
 
+        {/* Search Command Palette Trigger */}
+        <button 
+          onClick={() => {
+            const event = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true });
+            window.dispatchEvent(event);
+          }}
+          title="Command Palette (⌘K or /)"
+          style={{
+            background: "transparent",
+            border: "none",
+            color: "var(--text3)",
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            padding: "6px",
+            marginRight: "6px",
+            transition: "color .2s"
+          }}
+          onMouseEnter={e => { e.currentTarget.style.color = "var(--seal)"; }}
+          onMouseLeave={e => { e.currentTarget.style.color = "var(--text3)"; }}
+        >
+          <Search size={16} />
+        </button>
+
+        {/* Notifications Bell Trigger */}
+        <button 
+          onClick={() => setNotifDrawerOpen(true)}
+          title="System Logs"
+          style={{
+            background: "transparent",
+            border: "none",
+            color: "var(--text3)",
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            padding: "6px",
+            marginRight: "12px",
+            position: "relative",
+            transition: "color .2s"
+          }}
+          onMouseEnter={e => { e.currentTarget.style.color = "var(--seal)"; }}
+          onMouseLeave={e => { e.currentTarget.style.color = "var(--text3)"; }}
+        >
+          <Bell size={16} />
+          <span style={{ position: "absolute", top: "4px", right: "4px", width: "4px", height: "4px", borderRadius: "50%", background: "var(--seal)" }} />
+        </button>
+
         {/* Avatar + logout */}
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           {hasPanel && (
@@ -127,6 +178,9 @@ export function LabTopBar({ userInitial = "SK", streak = 0 }: LabTopBarProps) {
           </form>
         </div>
       </div>
+
+      <NotificationDrawer open={notifDrawerOpen} onClose={() => setNotifDrawerOpen(false)} />
+      <CommandPalette />
     </header>
   );
 }
