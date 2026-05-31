@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { useToast } from "@/components/ui/ToastProvider";
 
 export function HomeNewsletter() {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
   const sectionRef = useRef<HTMLElement>(null);
+  const { success: showSuccess, error: showError } = useToast();
 
   // Haiku reveal: IntersectionObserver on the section itself
   useEffect(() => {
@@ -35,11 +37,13 @@ export function HomeNewsletter() {
   function handleSubscribe() {
     if (!email.trim().includes("@")) {
       setStatus("error");
+      showError("Transmission failure. Please enter a valid email address.");
       setTimeout(() => setStatus("idle"), 2000);
       return;
     }
     // TODO: wire to a real subscribe server action
     setStatus("success");
+    showSuccess("Your transmission has been logged. Welcome to the lab dispatch.");
     setEmail("");
     setTimeout(() => setStatus("idle"), 4000);
   }

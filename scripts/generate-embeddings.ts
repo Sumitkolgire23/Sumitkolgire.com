@@ -104,139 +104,138 @@ interface EmbedNode {
 
 async function run() {
   console.log("=== Ask Nirvana Embedding Generator ===");
-  
-  // 1. Load HuggingFace transformers feature extraction pipeline
-  console.log("Loading feature-extraction model 'Xenova/all-MiniLM-L6-v2'...");
-  const extractor = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2");
-  
-  const allEmbeddings: EmbedNode[] = [];
-  
-  // 2. Load Velite JSON data
-  const veliteDir = path.join(process.cwd(), ".velite");
-  const contentTypes = [
-    { file: "articles.json", type: "article" },
-    { file: "perspectives.json", type: "perspective" },
-    { file: "projects.json", type: "project" },
-    { file: "docs.json", type: "doc" }
-  ];
-  
-  for (const { file, type } of contentTypes) {
-    const filePath = path.join(veliteDir, file);
-    if (!fs.existsSync(filePath)) {
-      console.log(`[SKIP] Velite file ${file} does not exist.`);
-      continue;
-    }
+  try {
+    // 1. Load HuggingFace transformers feature extraction pipeline
+    console.log("Loading feature-extraction model 'Xenova/all-MiniLM-L6-v2'...");
+    const extractor = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2");
     
-    console.log(`Processing ${type} items from ${file}...`);
-    const items = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+    const allEmbeddings: EmbedNode[] = [];
     
-    for (const item of items) {
-      if (item.status === "draft") continue;
-      
-      const title = item.title;
-      const excerpt = item.excerpt || "";
-      const bodyText = extractTextFromMDXBody(item.body || "");
-      
-      const fullText = `${title}\n${excerpt}\n${bodyText}`;
-      const chunks = chunkText(fullText);
-      
-      console.log(`-> '${title}' split into ${chunks.length} chunks.`);
-      
-      for (let i = 0; i < chunks.length; i++) {
-        const chunk = chunks[i];
-        const output = await extractor(chunk, { pooling: "mean", normalize: true });
-        const embedding = Array.from(output.data);
-        
-        allEmbeddings.push({
-          content_id: item.slug, // e.g. "articles/hello-this-is-my-lab"
-          content_type: type,
-          chunk_index: i,
-          chunk_content: chunk,
-          embedding
-        });
+    // 2. Load Velite JSON data
+    const veliteDir = path.join(process.cwd(), ".velite");
+    const contentTypes = [
+      { file: "articles.json", type: "article" },
+      { file: "perspectives.json", type: "perspective" },
+      { file: "projects.json", type: "project" },
+      { file: "docs.json", type: "doc" }
+    ];
+    
+    for (const { file, type } of contentTypes) {
+      const filePath = path.join(veliteDir, file);
+      if (!fs.existsSync(filePath)) {
+        console.log(`[SKIP] Velite file ${file} does not exist.`);
+        continue;
       }
-    }
-  }
-
-  // 3. Fetch and process public diary entries and ideas from Supabase (if client is active)
-  if (supabase) {
-    console.log("Connecting to Supabase to fetch public ideas and diary entries...");
-    try {
-      // Fetch public ideas
-      const { data: publicIdeas, error: ideasErr } = await supabase
-        .from("ideas")
-        .select("id, content, planted_at")
-        .eq("is_public", true);
+      
+      console.log(`Processing ${type} items from ${file}...`);
+      const items = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+      
+      for (const item of items) {
+        if (item.status === "draft") continue;
         
-      if (ideasErr) {
-        console.log("Could not fetch public ideas:", ideasErr.message);
-      } else if (publicIdeas) {
-        console.log(`Fetched ${publicIdeas.length} public ideas.`);
-        for (const idea of publicIdeas) {
-          const content = idea.content;
-          const chunks = chunkText(content);
-          for (let i = 0; i < chunks.length; i++) {
-            const chunk = chunks[i];
-            const output = await extractor(chunk, { pooling: "mean", normalize: true });
-            const embedding = Array.from(output.data);
-            allEmbeddings.push({
-              content_id: `ideas/${idea.id}`,
-              content_type: "idea",
-              chunk_index: i,
-              chunk_content: chunk,
-              embedding
-            });
-          }
+        const title = item.title;
+        const excerpt = item.excerpt || "";
+        const bodyText = extractTextFromMDXBody(item.body || "");
+        
+        const fullText = `${title}\n${excerpt}\n${bodyText}`;
+        const chunks = chunkText(fullText);
+        
+        console.log(`-> '${title}' split into ${chunks.length} chunks.`);
+        
+        for (let i = 0; i < chunks.length; i++) {
+          const chunk = chunks[i];
+          const output = await extractor(chunk, { pooling: "mean", normalize: true });
+          const embedding = Array.from(output.data);
+          
+          allEmbeddings.push({
+            content_id: item.slug, // e.g. "articles/hello-this-is-my-lab"
+            content_type: type,
+            chunk_index: i,
+            chunk_content: chunk,
+            embedding
+          });
         }
       }
+    }
 
-      // Fetch public diary entries
-      const { data: publicDiary, error: diaryErr } = await supabase
-        .from("diary_entries")
-        .select("id, content, written_at")
-        .eq("is_public", true);
-        
-      if (diaryErr) {
-        console.log("Could not fetch public diary entries:", diaryErr.message);
-      } else if (publicDiary) {
-        console.log(`Fetched ${publicDiary.length} public diary entries.`);
-        for (const entry of publicDiary) {
-          const content = entry.content;
-          const chunks = chunkText(content);
-          for (let i = 0; i < chunks.length; i++) {
-            const chunk = chunks[i];
-            const output = await extractor(chunk, { pooling: "mean", normalize: true });
-            const embedding = Array.from(output.data);
-            allEmbeddings.push({
-              content_id: `diary/${entry.id}`,
-              content_type: "diary",
-              chunk_index: i,
-              chunk_content: chunk,
-              embedding
-            });
+    // 3. Fetch and process public diary entries and ideas from Supabase (if client is active)
+    if (supabase) {
+      console.log("Connecting to Supabase to fetch public ideas and diary entries...");
+      try {
+        // Fetch public ideas
+        const { data: publicIdeas, error: ideasErr } = await supabase
+          .from("ideas")
+          .select("id, content, planted_at")
+          .eq("is_public", true);
+          
+        if (ideasErr) {
+          console.log("Could not fetch public ideas:", ideasErr.message);
+        } else if (publicIdeas) {
+          console.log(`Fetched ${publicIdeas.length} public ideas.`);
+          for (const idea of publicIdeas) {
+            const content = idea.content;
+            const chunks = chunkText(content);
+            for (let i = 0; i < chunks.length; i++) {
+              const chunk = chunks[i];
+              const output = await extractor(chunk, { pooling: "mean", normalize: true });
+              const embedding = Array.from(output.data);
+              allEmbeddings.push({
+                content_id: `ideas/${idea.id}`,
+                content_type: "idea",
+                chunk_index: i,
+                chunk_content: chunk,
+                embedding
+              });
+            }
           }
         }
+
+        // Fetch public diary entries
+        const { data: publicDiary, error: diaryErr } = await supabase
+          .from("diary_entries")
+          .select("id, content, written_at")
+          .eq("is_public", true);
+          
+        if (diaryErr) {
+          console.log("Could not fetch public diary entries:", diaryErr.message);
+        } else if (publicDiary) {
+          console.log(`Fetched ${publicDiary.length} public diary entries.`);
+          for (const entry of publicDiary) {
+            const content = entry.content;
+            const chunks = chunkText(content);
+            for (let i = 0; i < chunks.length; i++) {
+              const chunk = chunks[i];
+              const output = await extractor(chunk, { pooling: "mean", normalize: true });
+              const embedding = Array.from(output.data);
+              allEmbeddings.push({
+                content_id: `diary/${entry.id}`,
+                content_type: "diary",
+                chunk_index: i,
+                chunk_content: chunk,
+                embedding
+              });
+            }
+          }
+        }
+      } catch (err: any) {
+        console.log("Supabase fetch failed (skipping db content):", err.message || err);
       }
-    } catch (err: any) {
-      console.log("Supabase fetch failed (skipping db content):", err.message || err);
     }
-  }
 
-  console.log(`Generated total of ${allEmbeddings.length} content chunks.`);
+    console.log(`Generated total of ${allEmbeddings.length} content chunks.`);
 
-  // 4. Save locally as offline/dev mode fallback JSON
-  const publicDir = path.join(process.cwd(), "public");
-  if (!fs.existsSync(publicDir)) {
-    fs.mkdirSync(publicDir, { recursive: true });
-  }
-  const jsonPath = path.join(publicDir, "embeddings.json");
-  fs.writeFileSync(jsonPath, JSON.stringify(allEmbeddings, null, 2), "utf-8");
-  console.log(`[SUCCESS] Saved ${allEmbeddings.length} chunks to local fallback: public/embeddings.json`);
+    // 4. Save locally as offline/dev mode fallback JSON
+    const publicDir = path.join(process.cwd(), "public");
+    if (!fs.existsSync(publicDir)) {
+      fs.mkdirSync(publicDir, { recursive: true });
+    }
+    const jsonPath = path.join(publicDir, "embeddings.json");
+    fs.writeFileSync(jsonPath, JSON.stringify(allEmbeddings, null, 2), "utf-8");
+    console.log(`[SUCCESS] Saved ${allEmbeddings.length} chunks to local fallback: public/embeddings.json`);
 
-  // 5. Try to upload to Supabase content_embeddings table
-  if (supabase) {
-    console.log("Uploading embeddings to Supabase content_embeddings table...");
-    try {
+    // 5. Try to upload to Supabase content_embeddings table
+    if (supabase) {
+      console.log("Uploading embeddings to Supabase content_embeddings table...");
       // First clean existing embeddings in the database to prevent duplicate chunks
       const uniqueContentIds = Array.from(new Set(allEmbeddings.map(e => e.content_id)));
       
@@ -264,12 +263,31 @@ async function run() {
         console.log(`Uploaded batch ${i / BATCH_SIZE + 1} (${uploadedCount}/${allEmbeddings.length})...`);
       }
       console.log(`[SUCCESS] Uploaded all ${uploadedCount} embeddings to Supabase!`);
-    } catch (err: any) {
-      console.log(`[WARNING] Failed to write embeddings to Supabase: ${err.message || err}`);
-      console.log("Local offline mode will be utilized during local development.");
+
+      // Record success in site_config table
+      console.log("Recording execution stats to site_config...");
+      await supabase
+        .from("site_config")
+        .upsert({ key: "last_embedding_sync_status", value: "success", updated_at: new Date().toISOString() });
+      await supabase
+        .from("site_config")
+        .upsert({ key: "last_embedding_sync_time", value: new Date().toISOString(), updated_at: new Date().toISOString() });
+      console.log("[SUCCESS] Registered sync completion status in site_config!");
+    } else {
+      console.log("[INFO] No Supabase credentials provided or connection inactive. Saved locally only.");
     }
-  } else {
-    console.log("[INFO] No Supabase credentials provided or connection inactive. Saved locally only.");
+  } catch (err: any) {
+    console.error("[FATAL] Global embedding generation failure:", err.message || err);
+    if (supabase) {
+      try {
+        console.log("Recording failure status to site_config...");
+        await supabase
+          .from("site_config")
+          .upsert({ key: "last_embedding_sync_status", value: "failed", updated_at: new Date().toISOString() });
+      } catch (logErr: any) {
+        console.error("Failed to log execution failure to site_config:", logErr.message || logErr);
+      }
+    }
   }
   console.log("Embedding generation process finished.");
 }

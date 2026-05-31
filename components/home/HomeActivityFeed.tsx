@@ -316,7 +316,7 @@ export function HomeActivityFeed({
     fetchContributions();
   }, [selectedYear]);
 
-  // 3. Supabase Realtime subscription for live mutations
+  // 3. Supabase Realtime subscription for live mutations with 300ms debounce buffering
   useEffect(() => {
     const supabase = createClient();
     if (!supabase) {
@@ -325,6 +325,28 @@ export function HomeActivityFeed({
     }
 
     setSocketStatus("connecting");
+
+    // Debounce buffer for high-velocity database updates
+    let eventBuffer: ActivityEvent[] = [];
+    let debounceTimeout: NodeJS.Timeout | null = null;
+
+    const flushBuffer = () => {
+      if (eventBuffer.length === 0) return;
+      setEvents((prev) => {
+        const merged = [...eventBuffer, ...prev];
+        return merged.slice(0, 10);
+      });
+      eventBuffer = [];
+      debounceTimeout = null;
+    };
+
+    const queueEvent = (newEvent: ActivityEvent) => {
+      eventBuffer.push(newEvent);
+      if (debounceTimeout) {
+        clearTimeout(debounceTimeout);
+      }
+      debounceTimeout = setTimeout(flushBuffer, 300);
+    };
 
     const channel = supabase
       .channel("lab-realtime-activity")
@@ -341,7 +363,7 @@ export function HomeActivityFeed({
                 timestamp: row.written_at || new Date().toISOString(),
                 text: `DIARY PUBLISHED: "${row.content.substring(0, 50)}..." (+${row.word_count || 0} words)`
               };
-              setEvents((prev) => [newEvent, ...prev.slice(0, 9)]);
+              queueEvent(newEvent);
             }
           }
         }
@@ -359,7 +381,7 @@ export function HomeActivityFeed({
                 timestamp: row.planted_at || new Date().toISOString(),
                 text: `IDEA PLANTED: "${row.content.substring(0, 50)}..." (ripeness: ${row.ripeness || "fresh"})`
               };
-              setEvents((prev) => [newEvent, ...prev.slice(0, 9)]);
+              queueEvent(newEvent);
             }
           }
         }
@@ -375,6 +397,9 @@ export function HomeActivityFeed({
 
     return () => {
       supabase.removeChannel(channel);
+      if (debounceTimeout) {
+        clearTimeout(debounceTimeout);
+      }
     };
   }, []);
 

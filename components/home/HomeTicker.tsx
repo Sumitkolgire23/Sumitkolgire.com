@@ -1,5 +1,3 @@
-"use client";
-
 const TICKER_ITEMS = [
   "Multi-Agent Systems",
   "Brain-Computer Interfaces",

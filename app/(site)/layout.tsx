@@ -72,6 +72,8 @@ export const metadata: Metadata = {
 };
 
 import { AskNirvanaPanel } from "@/components/wabi/AskNirvanaPanel";
+import { ToastProvider } from "@/components/ui/ToastProvider";
+import { PrivacyPanel } from "@/components/layout/PrivacyPanel";
 
 // ── ROOT LAYOUT ────────────────────────────────────────────
 export default function RootLayout({
@@ -118,13 +120,16 @@ export default function RootLayout({
           }}
         />
         <SmoothScrollProvider>
-          <DarkPageEffects />
-          <SiteNavbar />
-          <main id="main-content" tabIndex={-1}>
-            {children}
-          </main>
-          <SiteFooter />
-          <AskNirvanaPanel />
+          <ToastProvider>
+            <DarkPageEffects />
+            <SiteNavbar />
+            <main id="main-content" tabIndex={-1}>
+              {children}
+            </main>
+            <SiteFooter />
+            <AskNirvanaPanel />
+            <PrivacyPanel />
+          </ToastProvider>
         </SmoothScrollProvider>
       </body>
     </html>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { NeuralSkeleton } from "./NeuralSkeleton";
 import { NeuralSVGFallback } from "./NeuralSVGFallback";
+import { getFeatureFlags } from "@/lib/features";
 
 // Lazy-load NeuralScene with SSR disabled to prevent hydration errors
 const NeuralScene = dynamic(() => import("./NeuralScene"), {
@@ -11,8 +12,15 @@ const NeuralScene = dynamic(() => import("./NeuralScene"), {
   loading: () => <NeuralSkeleton />,
 });
 
+// Lazy-load CanvasNeuralNet with SSR disabled for optimal performance
+const CanvasNeuralNet = dynamic(() => import("./CanvasNeuralNet"), {
+  ssr: false,
+  loading: () => <NeuralSkeleton />,
+});
+
 export function NeuralHero3D() {
   const [isMobile, setIsMobile] = useState<boolean | null>(null);
+  const [useThree, setUseThree] = useState<boolean>(true);
 
   useEffect(() => {
     const checkMobile = () => {
@@ -23,6 +31,10 @@ export function NeuralHero3D() {
 
     checkMobile();
     window.addEventListener("resize", checkMobile);
+    
+    // Check if R3F Three.js is enabled in feature flags
+    setUseThree(getFeatureFlags().threeHero);
+
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
@@ -31,5 +43,9 @@ export function NeuralHero3D() {
     return <NeuralSkeleton />;
   }
 
-  return isMobile ? <NeuralSVGFallback /> : <NeuralScene />;
+  if (isMobile) {
+    return <NeuralSVGFallback />;
+  }
+
+  return useThree ? <NeuralScene /> : <CanvasNeuralNet />;
 }

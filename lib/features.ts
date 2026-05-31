@@ -14,7 +14,7 @@ export interface FeatureFlags {
 const DEFAULT_FLAGS: FeatureFlags = {
   smoothScroll: true,
   cursorTrail: true,
-  threeHero: true,
+  threeHero: false,
   typewriter: true,
   scrollAnimations: true,
 };

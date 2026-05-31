@@ -13,41 +13,73 @@ export function SmoothScrollProvider({
 }) {
   useEffect(() => {
     const flags = getFeatureFlags();
+    let lenisInstance: Lenis | null = null;
+    let initialized = false;
+
+    const initScroll = () => {
+      if (initialized) return;
+      initialized = true;
+
+      // 1. Register ScrollTrigger globally only when needed
+      gsap.registerPlugin(ScrollTrigger);
+
+      // Skip Lenis initialization if smoothScroll feature flag is disabled
+      if (!flags.smoothScroll) {
+        return;
+      }
+
+      // 2. Initialize Lenis
+      const lenis = new Lenis({
+        duration: 1.4,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // Exponential deceleration
+        orientation: "vertical",
+        gestureOrientation: "vertical",
+        smoothWheel: true,
+        wheelMultiplier: 1.0,
+        touchMultiplier: 1.5,
+      });
+
+      lenisInstance = lenis;
+
+      // 3. Connect Lenis scroll events to GSAP ScrollTrigger
+      lenis.on("scroll", ScrollTrigger.update);
+
+      // 4. Hook Lenis into GSAP ticker
+      gsap.ticker.add(updateRaf);
+
+      // 5. Lag smoothing to prevent visual jumps under heavy animation loads
+      gsap.ticker.lagSmoothing(0);
+    };
+
+    const updateRaf = (time: number) => {
+      if (lenisInstance) {
+        lenisInstance.raf(time * 1000); // Sync time measurements
+      }
+    };
+
+    // Defer initialization to the first user interaction for performance
+    const triggerEvents = ["scroll", "wheel", "touchstart", "pointerdown", "keydown"];
     
-    // Register ScrollTrigger globally
-    gsap.registerPlugin(ScrollTrigger);
+    const onUserInteraction = () => {
+      initScroll();
+      cleanupListeners();
+    };
 
-    // Skip Lenis initialization if smoothScroll feature flag is disabled
-    if (!flags.smoothScroll) {
-      return;
-    }
+    const cleanupListeners = () => {
+      triggerEvents.forEach((event) => {
+        window.removeEventListener(event, onUserInteraction);
+      });
+    };
 
-    // 2. Initialize Lenis
-    const lenis = new Lenis({
-      duration: 1.4,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // Exponential deceleration
-      orientation: "vertical",
-      gestureOrientation: "vertical",
-      smoothWheel: true,
-      wheelMultiplier: 1.0,
-      touchMultiplier: 1.5,
+    triggerEvents.forEach((event) => {
+      window.addEventListener(event, onUserInteraction, { passive: true });
     });
 
-    // 3. Connect Lenis scroll events to GSAP ScrollTrigger
-    lenis.on("scroll", ScrollTrigger.update);
-
-    // 4. Hook Lenis into GSAP ticker
-    const updateRaf = (time: number) => {
-      lenis.raf(time * 1000); // Sync time measurements
-    };
-    
-    gsap.ticker.add(updateRaf);
-
-    // 5. Lag smoothing to prevent visual jumps under heavy animation loads
-    gsap.ticker.lagSmoothing(0);
-
     return () => {
-      lenis.destroy();
+      cleanupListeners();
+      if (lenisInstance) {
+        lenisInstance.destroy();
+      }
       gsap.ticker.remove(updateRaf);
     };
   }, []);

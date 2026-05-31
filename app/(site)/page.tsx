@@ -20,6 +20,7 @@ import { HomeProjects }   from "@/components/home/HomeProjects";
 import { HomeIdeas }      from "@/components/home/HomeIdeas";
 import { HomeObsession }  from "@/components/home/HomeObsession";
 import { HomeNewsletter } from "@/components/home/HomeNewsletter";
+import { CurrentlyBuilding } from "@/components/ui/CurrentlyBuilding";
 
 export const metadata: Metadata = {
   title: "Sumit Kolgire — AI/ML Engineer",
@@ -73,6 +74,7 @@ export default async function HomePage() {
   return (
     <>
       <HomeHero />
+      <CurrentlyBuilding />
       <HomeStatsBar streak={streak} projectCount={activeProjects.length} totalWords={totalWords} />
       <HomeTicker />
       <HomeWriting articles={allArticles} />
