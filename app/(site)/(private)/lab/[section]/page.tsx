@@ -175,15 +175,24 @@ export default async function SectionFeedPage({
 
   /* ── READING LIST ────────────────────────────────────── */
   if (section === "reading") {
-    const STATUS_TABS = ["All", "Reading", "Done", "Want to read"];
+    const STATUS_TABS = [
+      { label: "All", filterVal: "" },
+      { label: "Reading", filterVal: "reading" },
+      { label: "Done", filterVal: "done" },
+      { label: "Want to read", filterVal: "want" },
+    ];
     const COVER_EMOJIS = ["📖","📚","📰","🗞️","📄","📝"];
+    const filteredEntries = filter
+      ? entries.filter((e) => (e.tags as string[] | null)?.includes(filter))
+      : entries;
+
     return (
       <div className="lab-main">
         <div className="reading-view fade-in">
           <div className="feed-header">
             <div>
               <div className="feed-title">Reading List</div>
-              <div style={{ fontFamily: "var(--mono)", fontSize: 10, color: "var(--text3)", marginTop: 2 }}>{entries.length} items</div>
+              <div style={{ fontFamily: "var(--mono)", fontSize: 10, color: "var(--text3)", marginTop: 2 }}>{filteredEntries.length} items</div>
             </div>
             <div className="feed-controls">
               <form action={newAction}><button type="submit" className="btn btn-primary">+ Add item</button></form>
@@ -191,12 +200,22 @@ export default async function SectionFeedPage({
           </div>
           {/* Status tabs */}
           <div className="reading-status-tabs">
-            {STATUS_TABS.map((t, i) => (
-              <button key={t} type="button" className={`rtab${i === 0 ? " active" : ""}`}>{t}</button>
-            ))}
+            {STATUS_TABS.map((tab) => {
+              const isActive = filter === tab.filterVal || (tab.filterVal === "" && !filter);
+              return (
+                <Link
+                  key={tab.label}
+                  href={`/lab/${section}${tab.filterVal ? `?filter=${tab.filterVal}` : ""}`}
+                  className={`rtab${isActive ? " active" : ""}`}
+                  prefetch={false}
+                >
+                  {tab.label}
+                </Link>
+              );
+            })}
           </div>
           {/* Cards */}
-          {entries.map((e, idx) => {
+          {filteredEntries.map((e, idx) => {
             const statusTag = (e.tags as string[] | null)?.find((t) => ["reading","done","want"].includes(t));
             const statusClass = statusTag === "done" ? "rs-done" : statusTag === "reading" ? "rs-reading" : "rs-want";
             const statusLabel = statusTag === "done" ? "Done" : statusTag === "reading" ? "Reading" : "Want to read";
@@ -213,7 +232,7 @@ export default async function SectionFeedPage({
               </Link>
             );
           })}
-          {entries.length === 0 && (
+          {filteredEntries.length === 0 && (
             <div style={{ fontFamily: "var(--mono)", fontSize: 10, color: "var(--text3)", textAlign: "center", padding: "3rem 0" }}>{meta.emptyText}</div>
           )}
         </div>
