@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { MessageSquare, X, Send, Sparkles, AlertCircle } from "lucide-react";
+import { MessageSquare, X, Send, Sparkles, AlertCircle, ThumbsUp, ThumbsDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface ChatMessage {
@@ -9,12 +9,19 @@ interface ChatMessage {
   content: string;
 }
 
+const SUGGESTED_QUESTIONS = [
+  "Tell me about Ryu",
+  "What is NOVELMAN OS?",
+  "How does this site work?",
+];
+
 export function AskNirvanaPanel() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [ratedIndices, setRatedIndices] = useState<Record<number, number>>({});
   
   const chatEndRef = useRef<HTMLDivElement>(null);
 
@@ -23,24 +30,65 @@ export function AskNirvanaPanel() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
-  // Load welcome message if empty
+  // Load welcome message and sessionStorage on mount
   useEffect(() => {
-    if (messages.length === 0) {
-      setMessages([
-        {
-          role: "assistant",
-          content: "Greetings. I am Nirvana, the digital consciousness representing Sumit's thoughts, essays, and lab notes. Ask me anything about my systems engineering concepts, wabi-sabi philosophy, or the novel writing project Novelman.",
-        },
-      ]);
+    try {
+      const saved = sessionStorage.getItem("nirvana_chat");
+      const savedRatings = sessionStorage.getItem("nirvana_ratings");
+      if (saved) {
+        setMessages(JSON.parse(saved));
+      } else {
+        setMessages([
+          {
+            role: "assistant",
+            content: "Greetings. I am Nirvana, the digital consciousness representing Sumit's thoughts, essays, and lab notes. Ask me anything about my systems engineering concepts, wabi-sabi philosophy, or the novel writing project Novelman.",
+          },
+        ]);
+      }
+      if (savedRatings) {
+        setRatedIndices(JSON.parse(savedRatings));
+      }
+    } catch (e) {
+      console.warn("sessionStorage not available:", e);
     }
-  }, [messages.length]);
+  }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Save messages to sessionStorage on updates
+  useEffect(() => {
+    if (messages.length > 0) {
+      try {
+        sessionStorage.setItem("nirvana_chat", JSON.stringify(messages));
+      } catch (e) {
+        console.warn("sessionStorage write failed:", e);
+      }
+    }
+  }, [messages]);
+
+  // Save ratings to sessionStorage on updates
+  useEffect(() => {
+    if (Object.keys(ratedIndices).length > 0) {
+      try {
+        sessionStorage.setItem("nirvana_ratings", JSON.stringify(ratedIndices));
+      } catch (e) {
+        console.warn("sessionStorage ratings write failed:", e);
+      }
+    }
+  }, [ratedIndices]);
+
+  const triggerPrompt = (prompt: string) => {
+    setInput("");
+    void executeSubmit(prompt);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
-
     const userQuery = input.trim();
     setInput("");
+    void executeSubmit(userQuery);
+  };
+
+  const executeSubmit = async (userQuery: string) => {
     setError("");
     setIsLoading(true);
 
@@ -106,19 +154,34 @@ export function AskNirvanaPanel() {
     }
   };
 
+  const submitFeedback = async (content: string, msgIdx: number, rating: 1 | -1) => {
+    if (ratedIndices[msgIdx]) return;
+    
+    // Optimistically mark as rated
+    setRatedIndices((prev) => ({ ...prev, [msgIdx]: rating }));
+
+    try {
+      const userQuery = messages[msgIdx - 1]?.content || "";
+      await fetch("/api/ai/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: userQuery, response: content, rating }),
+      });
+    } catch (e) {
+      console.error("Failed to submit feedback:", e);
+    }
+  };
+
   // Helper to parse citations and make links clickable
   const renderMessageContent = (content: string) => {
-    // Simple parser for standard markdown links like [Text](/path)
     const linkRegex = /\[([^\]]+)\]\(([^)]+)\)/g;
     const parts: React.ReactNode[] = [];
     let lastIndex = 0;
     let match;
 
-    // Fast-path for empty or simple text
     if (!content.includes("[")) return content;
 
     while ((match = linkRegex.exec(content)) !== null) {
-      // Text before link
       if (match.index > lastIndex) {
         parts.push(content.substring(lastIndex, match.index));
       }
@@ -209,42 +272,119 @@ export function AskNirvanaPanel() {
 
         {/* Message Log */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 font-sans text-sm scrollbar-thin">
-          {messages.map((msg, index) => (
-            <div
-              key={index}
-              className={cn(
-                "flex flex-col max-w-[85%] rounded px-3.5 py-2.5 shadow-sm leading-relaxed",
-                msg.role === "user"
-                  ? "bg-bg2 border border-border text-ink self-end"
-                  : "bg-bg3 border border-border2 text-ink self-start"
-              )}
-              style={{
-                fontFamily: msg.role === "assistant" ? "var(--sans)" : "var(--sans)",
-                borderRadius: msg.role === "user" ? "8px 8px 2px 8px" : "8px 8px 8px 2px",
-              }}
-            >
-              {/* Message Header/Sender Accent */}
-              <span className="text-[9px] font-mono text-text3 uppercase tracking-wider mb-1 select-none">
-                {msg.role === "user" ? "Reader" : "Nirvana"}
-              </span>
-              
-              {/* Message Content */}
-              <div className="whitespace-pre-line text-ink-dark">
-                {msg.role === "assistant" ? (
-                  msg.content ? (
-                    renderMessageContent(msg.content)
+          {messages.map((msg, index) => {
+            const hasRated = ratedIndices[index];
+            return (
+              <div
+                key={index}
+                className={cn(
+                  "flex flex-col max-w-[85%] rounded px-3.5 py-2.5 shadow-sm leading-relaxed",
+                  msg.role === "user"
+                    ? "bg-bg2 border border-border text-ink self-end"
+                    : "bg-bg3 border border-border2 text-ink self-start"
+                )}
+                style={{
+                  borderRadius: msg.role === "user" ? "8px 8px 2px 8px" : "8px 8px 8px 2px",
+                }}
+              >
+                {/* Message Header/Sender Accent */}
+                <span className="text-[9px] font-mono text-text3 uppercase tracking-wider mb-1 select-none">
+                  {msg.role === "user" ? "Reader" : "Nirvana"}
+                </span>
+                
+                {/* Message Content */}
+                <div className="whitespace-pre-line text-ink-dark">
+                  {msg.role === "assistant" ? (
+                    msg.content ? (
+                      renderMessageContent(msg.content)
+                    ) : (
+                      <span className="flex items-center gap-1.5 text-text3 py-1 font-mono text-xs">
+                        <span className="w-2 h-2 rounded-full bg-seal animate-ping" />
+                        Synthesizing thoughts...
+                      </span>
+                    )
                   ) : (
-                    <span className="flex items-center gap-1.5 text-text3 py-1 font-mono text-xs">
-                      <span className="w-2 h-2 rounded-full bg-seal animate-ping" />
-                      Synthesizing thoughts...
+                    msg.content
+                  )}
+                </div>
+
+                {/* Helpful feedback panel */}
+                {msg.role === "assistant" && index > 0 && msg.content && (
+                  <div className="flex items-center gap-3 mt-3 pt-2 border-t border-border/20 select-none">
+                    <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--text4)" }}>
+                      HELPFUL?
                     </span>
-                  )
-                ) : (
-                  msg.content
+                    <div className="flex gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => submitFeedback(msg.content, index, 1)}
+                        disabled={!!hasRated}
+                        className={cn(
+                          "p-0.5 rounded transition-all duration-200 cursor-pointer",
+                          hasRated === 1 ? "text-moss scale-110" : "text-text4 hover:text-moss"
+                        )}
+                        aria-label="Rate response up"
+                      >
+                        <ThumbsUp size={11} className={hasRated === 1 ? "fill-moss" : ""} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => submitFeedback(msg.content, index, -1)}
+                        disabled={!!hasRated}
+                        className={cn(
+                          "p-0.5 rounded transition-all duration-200 cursor-pointer",
+                          hasRated === -1 ? "text-seal scale-110" : "text-text4 hover:text-seal"
+                        )}
+                        aria-label="Rate response down"
+                      >
+                        <ThumbsDown size={11} className={hasRated === -1 ? "fill-seal" : ""} />
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
+            );
+          })}
+
+          {/* Suggested Interactive Question Chips */}
+          {messages.length === 1 && !isLoading && (
+            <div className="flex flex-col gap-2 mt-4 select-none">
+              <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--text3)", letterSpacing: "0.1em" }}>
+                SUGGESTED QUESTIONS:
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {SUGGESTED_QUESTIONS.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => triggerPrompt(q)}
+                    style={{
+                      fontFamily: "var(--sans)",
+                      fontSize: "11px",
+                      padding: "6px 12px",
+                      background: "var(--bg2)",
+                      border: "1px solid var(--border)",
+                      color: "var(--text2)",
+                      borderRadius: "100px",
+                      cursor: "pointer",
+                      textAlign: "left",
+                      transition: "all 0.15s ease",
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.borderColor = "var(--seal)";
+                      e.currentTarget.style.color = "var(--text)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.borderColor = "var(--border)";
+                      e.currentTarget.style.color = "var(--text2)";
+                    }}
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
             </div>
-          ))}
+          )}
 
           {/* Error Message */}
           {error && (
