@@ -193,6 +193,14 @@ export const aiCache = pgTable(
   })
 );
 
+// ⚙️ SITE CONFIG
+// Key-value store for site-wide configuration settings and system execution health logs
+export const siteConfig = pgTable("site_config", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 // 🔗 RELATIONS ────────────────────────────────────────────────────────────────
 export const usersRelations = relations(users, ({ many }) => ({
   diaryEntries: many(diaryEntries),
@@ -237,6 +245,94 @@ export const scheduledPosts = pgTable(
   (t) => ({
     publishAtIdx: index("scheduled_posts_publish_at_idx").on(t.publishAt),
     statusIdx: index("scheduled_posts_status_idx").on(t.status),
+  })
+);
+
+// ── COLLECTIONS ───────────────────────────────────────────────────────────────
+// Named content collections for grouping across content types
+export const collections = pgTable("collections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// ── COLLECTION ITEMS ──────────────────────────────────────────────────────────
+// Many-to-many mapping table: collections ↔ content items
+export const collectionItems = pgTable(
+  "collection_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    collectionId: uuid("collection_id")
+      .notNull()
+      .references(() => collections.id, { onDelete: "cascade" }),
+    itemType: text("item_type").notNull(), // 'article' | 'perspective' | 'project' | 'diary'
+    itemSlug: text("item_slug").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    collectionIdx: index("collection_items_col_idx").on(t.collectionId),
+    itemSlugIdx: index("collection_items_slug_idx").on(t.itemSlug),
+  })
+);
+
+// ── GOALS ──────────────────────────────────────────────────────────────────────
+// Personal milestones and content production targets
+export const goals = pgTable(
+  "goals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    targetDate: timestamp("target_date"),
+    isCompleted: boolean("is_completed").default(false).notNull(),
+    linkedType: text("linked_type"), // 'articles' | 'projects' | 'diary'
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    userIdIdx: index("goals_user_id_idx").on(t.userId),
+    isCompletedIdx: index("goals_completed_idx").on(t.isCompleted),
+  })
+);
+
+// ── WORKSPACE DRAFTS ──────────────────────────────────────────────────────────
+// Content drafts active in the writing workspace
+export const workspaceDrafts = pgTable(
+  "workspace_drafts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    content: text("content").notNull(),
+    type: text("type").notNull(), // 'article' | 'perspective' | 'free_write'
+    status: text("status").default("draft").notNull(), // 'draft' | 'review' | 'ready' | 'published'
+    lastSavedAt: timestamp("last_saved_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    userIdIdx: index("workspace_drafts_user_idx").on(t.userId),
+    typeIdx: index("workspace_drafts_type_idx").on(t.type),
+    statusIdx: index("workspace_drafts_status_idx").on(t.status),
+  })
+);
+
+// ── DRAFT VERSIONS ────────────────────────────────────────────────────────────
+// Autosave snapshots for draft tracking (last 5 kept)
+export const draftVersions = pgTable(
+  "draft_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    draftId: uuid("draft_id")
+      .notNull()
+      .references(() => workspaceDrafts.id, { onDelete: "cascade" }),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    draftIdx: index("draft_versions_draft_idx").on(t.draftId),
   })
 );
 
