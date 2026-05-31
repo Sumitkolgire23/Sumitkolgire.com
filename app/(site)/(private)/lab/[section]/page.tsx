@@ -5,6 +5,8 @@ import { notFound, redirect } from "next/navigation";
 import { createLabEntry, importResearchEntry } from "@/app/(site)/(private)/lab/actions";
 import { ResearchUploadZone } from "@/components/lab/ResearchUploadZone";
 import { PromoteButton } from "@/components/lab/PromoteButton";
+import { IdeasKanbanView } from "@/components/lab/IdeasKanbanView";
+import { DiaryCalendarView } from "@/components/lab/DiaryCalendarView";
 
 /* Type maps */
 const TYPE_CLASS: Record<string, string> = {
@@ -158,81 +160,15 @@ export default async function SectionFeedPage({
 
   /* ── IDEAS WALL ─────────────────────────────────────── */
   if (section === "ideas") {
-    const RIPENESS_TABS = [
-      { label: "All",         value: "" },
-      { label: "Seed 🌱",     value: "seed" },
-      { label: "Sprout 🌿",   value: "sprout" },
-      { label: "Ripe 🍎",     value: "ripe" },
-      { label: "Published ↗", value: "published" },
-    ];
-
-    // Filter by ripeness tag client-side (server-side: tags @> ARRAY[ripeness])
-    const filteredIdeas = ripeness
-      ? entries.filter((e) => (e.tags as string[] | null)?.includes(ripeness))
-      : entries;
-
     return (
       <div className="lab-main">
-        <div className="ideas-view fade-in">
-          <div className="feed-header">
-            <div>
-              <div className="feed-title">Ideas Wall</div>
-              <div style={{ fontFamily: "var(--mono)", fontSize: 10, color: "var(--text3)", marginTop: 2 }}>
-                {filteredIdeas.length}{ripeness ? ` ${ripeness}` : ""} idea{filteredIdeas.length !== 1 ? "s" : ""}
-              </div>
-            </div>
-            <div className="feed-controls">
-              <button type="button" className="random-btn">⚄ Random</button>
-              <form action={newAction}><button type="submit" className="btn btn-primary">+ Capture idea</button></form>
-            </div>
-          </div>
-          {/* Quick add */}
-          <form action={newAction} style={{ display: "flex", gap: 8, marginBottom: 20 }}>
-            <input className="quick-input" placeholder="Quick idea capture — press Enter..." name="_quick" />
-            <button type="submit" className="btn btn-primary">→</button>
-          </form>
-          {/* Ripeness tabs — URL-driven */}
-          <div className="ripeness-tabs">
-            {RIPENESS_TABS.map((t) => {
-              const isActive = ripeness === t.value;
-              return (
-                <Link
-                  key={t.value}
-                  href={`/lab/ideas${t.value ? `?ripeness=${t.value}` : ""}`}
-                  className={`rtab${isActive ? " active" : ""}`}
-                  prefetch={false}
-                >
-                  {t.label}
-                </Link>
-              );
-            })}
-          </div>
-          {/* Ideas grid */}
-          <div className="ideas-grid">
-            {filteredIdeas.map((e) => {
-              const rip = (e.tags as string[] | null)?.find((t) => ["seed","sprout","ripe","published"].includes(t)) ?? "seed";
-              return (
-                <Link key={e.id} href={`/lab/${section}/${e.id}`} style={{ textDecoration: "none" }}>
-                  <div className={`idea-card ic-${rip}`}>
-                    <div className={`idea-ripeness rip-${rip === "published" ? "pub" : rip}`}>
-                      {rip}
-                    </div>
-                    <div className="idea-text">{e.title || "Untitled"}</div>
-                    <div className="idea-footer">
-                      <span className="idea-date">{fmtFull(e.created_at)}</span>
-                      <PromoteButton id={e.id} initialRipeness={rip} />
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-            {entries.length === 0 && (
-              <div style={{ gridColumn: "1/-1", fontFamily: "var(--mono)", fontSize: 10, color: "var(--text3)", textAlign: "center", padding: "3rem 0" }}>
-                {meta.emptyText}
-              </div>
-            )}
-          </div>
-        </div>
+        <IdeasKanbanView 
+          entries={entries as any} 
+          section={section} 
+          ripenessParam={ripeness} 
+          newAction={newAction} 
+          emptyText={meta.emptyText} 
+        />
       </div>
     );
   }
@@ -357,92 +293,14 @@ export default async function SectionFeedPage({
   const FILTER_PILLS = ["All", "Log", "Reflection", "Experiment", "Breakthrough", "Private", "Public"];
   return (
     <div className="lab-main">
-      <div className="feed-view fade-in">
-        {/* Header */}
-        <div className="feed-header">
-          <div>
-            <div className="feed-title">{meta.label}</div>
-            <div style={{ fontFamily: "var(--mono)", fontSize: 10, color: "var(--text3)", marginTop: 2 }}>
-              {entries.length} entries
-            </div>
-          </div>
-          <div className="feed-controls">
-            <form action={newAction}>
-              <button type="submit" className="btn btn-primary">+ New entry</button>
-            </form>
-          </div>
-        </div>
-        {/* Search */}
-        <form method="GET" className="search-wrap">
-          <span className="search-icon">⌕</span>
-          <input className="search-input" name="q" defaultValue={q} placeholder="Search entries..." />
-        </form>
-        {/* Filter pills */}
-        <div className="filter-pills">
-          {FILTER_PILLS.map((f) => {
-            const fVal = f === "All" ? "" : f.toLowerCase();
-            const isActive = filter === fVal || (f === "All" && !filter);
-            return (
-              <Link
-                key={f}
-                href={`/lab/${section}${fVal ? `?filter=${fVal}` : ""}`}
-                className={`filter-pill${isActive ? " active" : ""}`}
-                prefetch={false}
-              >
-                {f}
-              </Link>
-            );
-          })}
-        </div>
-        {/* Entry list */}
-        {entries.length > 0 ? (
-          entries.map((entry) => {
-            const typeClass = TYPE_CLASS[entry.type] ?? "t-log";
-            const moodDot   = MOOD_COLOR[entry.mood ?? ""] ?? "var(--border2)";
-            const excerpt   = (entry.content ?? "").toString().replace(/<[^>]*>/g, "").slice(0, 120);
-            return (
-              <Link key={entry.id} href={`/lab/${section}/${entry.id}`} style={{ textDecoration: "none", display: "block" }}>
-                <div className="entry-card">
-                  <div className="ec-date">
-                    <div className="ec-day">{fmtDay(entry.created_at)}</div>
-                    <div className="ec-mon">{fmtMon(entry.created_at)}</div>
-                  </div>
-                  <div>
-                    <div className="ec-type-row">
-                      <span className={`ec-type ${typeClass}`}>{entry.type}</span>
-                      <span className="mood-dot" style={{ background: moodDot }} />
-                    </div>
-                    <div className="ec-title">{entry.title || "Untitled"}</div>
-                    {excerpt && <div className="ec-excerpt">{excerpt}…</div>}
-                    <div className="ec-meta">
-                      {(entry.word_count ?? 0) > 0 && <span className="ec-wc">{entry.word_count}w</span>}
-                      {(entry.tags as string[] | null)?.length ? (
-                        <div className="ec-tags">
-                          {(entry.tags as string[]).slice(0, 3).map((t) => (
-                            <span key={t} className="ec-tag">#{t}</span>
-                          ))}
-                        </div>
-                      ) : null}
-                      <span className={`ec-vis ${entry.visibility === "public" ? "vis-public" : "vis-private"}`}>
-                        {entry.visibility === "public" ? "● public" : "○ private"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            );
-          })
-        ) : (
-          <div style={{ textAlign: "center", padding: "5rem 0" }}>
-            <div style={{ fontFamily: "var(--mono)", fontSize: 10, color: "var(--text3)", marginBottom: 16 }}>
-              {meta.emptyText}
-            </div>
-            <form action={newAction}>
-              <button type="submit" className="btn btn-primary">Write first entry</button>
-            </form>
-          </div>
-        )}
-      </div>
+      <DiaryCalendarView
+        entries={entries as any}
+        section={section}
+        newAction={newAction}
+        emptyText={meta.emptyText}
+        filterPills={FILTER_PILLS}
+        filterParam={filter}
+      />
     </div>
   );
 }
