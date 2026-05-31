@@ -1,15 +1,6 @@
 import { createHash } from "crypto";
 
-// In production this MUST be set — a missing salt makes IP hashes reversible.
-// Throws at startup so the misconfiguration is caught immediately, not silently.
-const SALT = process.env.IP_HASH_SALT;
-if (!SALT && process.env.NODE_ENV === "production") {
-  throw new Error(
-    "FATAL: IP_HASH_SALT environment variable is required in production. " +
-    "Generate with: openssl rand -hex 32"
-  );
-}
-const EFFECTIVE_SALT = SALT ?? "dev-only-non-secret-salt";
+let isWarned = false;
 
 /**
  * hashIP — SHA-256 hash of IP + salt
@@ -18,8 +9,22 @@ const EFFECTIVE_SALT = SALT ?? "dev-only-non-secret-salt";
  * Result is a 64-char hex string, GDPR-safe.
  */
 export function hashIP(ip: string): string {
+  const salt = process.env.IP_HASH_SALT;
+  if (!salt) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "FATAL: IP_HASH_SALT environment variable is required in production. " +
+        "Generate with: openssl rand -hex 32"
+      );
+    }
+    if (!isWarned) {
+      console.warn("WARNING: IP_HASH_SALT is not set. Falling back to dev-only-non-secret-salt.");
+      isWarned = true;
+    }
+  }
+  const effectiveSalt = salt ?? "dev-only-non-secret-salt";
   return createHash("sha256")
-    .update(ip + EFFECTIVE_SALT)
+    .update(ip + effectiveSalt)
     .digest("hex");
 }
 
