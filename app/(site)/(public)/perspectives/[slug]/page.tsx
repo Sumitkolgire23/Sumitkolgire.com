@@ -11,6 +11,7 @@ import { getSemanticRelatedPosts } from "@/lib/semantic";
 import { generateInsightBadge } from "@/lib/ai-helper";
 import { GlowCard } from "@/components/ui/GlowCard";
 import Link from "next/link";
+import { SocialShare } from "@/components/ui/SocialShare";
 
 export function generateStaticParams() {
   return getPerspectives().map((p) => ({ slug: urlSlug(p.slug) }));
@@ -62,6 +63,42 @@ export default async function PerspectivePage({ params }: { params: Promise<{ sl
         <article itemScope itemType="https://schema.org/Article">
           <header className="page-section" style={{ paddingBottom: "2rem", paddingTop: "2rem" }}>
             <div className="section-container" style={{ maxWidth: "var(--content-width)", margin: "0 auto" }}>
+              {/* JSON-LD Schema */}
+              <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{
+                  __html: JSON.stringify({
+                    "@context": "https://schema.org",
+                    "@type": "BreadcrumbList",
+                    "itemListElement": [
+                      { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumitkolgire.com" },
+                      { "@type": "ListItem", "position": 2, "name": "Perspectives", "item": "https://sumitkolgire.com/perspectives" },
+                      { "@type": "ListItem", "position": 3, "name": pov.title, "item": `https://sumitkolgire.com/perspectives/${pov.slug}` }
+                    ]
+                  })
+                }}
+              />
+
+              {/* Visible Breadcrumbs */}
+              <nav 
+                aria-label="Breadcrumb" 
+                style={{ 
+                  fontFamily: "var(--mono)", 
+                  fontSize: "0.62rem", 
+                  color: "var(--text3)", 
+                  marginBottom: "1rem",
+                  display: "flex",
+                  gap: "6px",
+                  textTransform: "uppercase"
+                }}
+              >
+                <Link href="/" style={{ color: "var(--text3)", textDecoration: "none" }} className="hover:underline">Home</Link>
+                <span>/</span>
+                <Link href="/perspectives" style={{ color: "var(--text3)", textDecoration: "none" }} className="hover:underline">Perspectives</Link>
+                <span>/</span>
+                <span style={{ color: "var(--seal)" }}>{pov.title}</span>
+              </nav>
+
               {/* Tags + contested badge */}
               <div style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem", flexWrap: "wrap", alignItems: "center" }}>
                 {pov.contested && (
@@ -130,7 +167,11 @@ export default async function PerspectivePage({ params }: { params: Promise<{ sl
 
           <div className="prose-wabi" style={{ maxWidth: "var(--content-width)", margin: "0 auto", padding: "1rem 1.25rem 4rem" }} itemProp="articleBody">
             <MDXContent code={pov.body} />
-            <ReactionBar postSlug={pov.slug} />
+            
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "20px", marginTop: "3rem", borderTop: "1px solid var(--border)", paddingTop: "1.5rem" }}>
+              <ReactionBar postSlug={pov.slug} />
+              <SocialShare title={pov.title} />
+            </div>
           </div>
 
           <div style={{ maxWidth: "var(--content-width)", margin: "0 auto", padding: "0 1.25rem 2rem" }}>

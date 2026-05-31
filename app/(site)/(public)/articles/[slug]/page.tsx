@@ -12,6 +12,7 @@ import { ScrollMemory } from "@/components/wabi/ScrollMemory";
 import { ReaderControls } from "@/components/wabi/ReaderControls";
 import Link from "next/link";
 import { GlowCard } from "@/components/ui/GlowCard";
+import { SocialShare } from "@/components/ui/SocialShare";
 
 // ── STATIC PARAMS ─────────────────────────────────────────
 export function generateStaticParams() {
@@ -95,6 +96,42 @@ export default async function ArticlePage({
               className="section-container"
               style={{ maxWidth: "var(--content-width)", margin: "0 auto" }}
             >
+              {/* JSON-LD Schema */}
+              <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{
+                  __html: JSON.stringify({
+                    "@context": "https://schema.org",
+                    "@type": "BreadcrumbList",
+                    "itemListElement": [
+                      { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumitkolgire.com" },
+                      { "@type": "ListItem", "position": 2, "name": "Articles", "item": "https://sumitkolgire.com/articles" },
+                      { "@type": "ListItem", "position": 3, "name": article.title, "item": `https://sumitkolgire.com/articles/${article.slug}` }
+                    ]
+                  })
+                }}
+              />
+
+              {/* Visible Breadcrumbs */}
+              <nav 
+                aria-label="Breadcrumb" 
+                style={{ 
+                  fontFamily: "var(--mono)", 
+                  fontSize: "0.62rem", 
+                  color: "var(--text3)", 
+                  marginBottom: "1rem",
+                  display: "flex",
+                  gap: "6px",
+                  textTransform: "uppercase"
+                }}
+              >
+                <Link href="/" style={{ color: "var(--text3)", textDecoration: "none" }} className="hover:underline">Home</Link>
+                <span>/</span>
+                <Link href="/articles" style={{ color: "var(--text3)", textDecoration: "none" }} className="hover:underline">Articles</Link>
+                <span>/</span>
+                <span style={{ color: "var(--seal)" }}>{article.title}</span>
+              </nav>
+
               {/* Tags */}
               <div
                 style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem", flexWrap: "wrap" }}
@@ -249,7 +286,11 @@ export default async function ArticlePage({
             itemProp="articleBody"
           >
             <MDXContent code={article.body} />
-            <ReactionBar postSlug={article.slug} />
+            
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "20px", marginTop: "3rem", borderTop: "1px solid var(--border)", paddingTop: "1.5rem" }}>
+              <ReactionBar postSlug={article.slug} />
+              <SocialShare title={article.title} />
+            </div>
           </div>
 
           {/* ── BACK LINK ─────────────────────────────── */}
