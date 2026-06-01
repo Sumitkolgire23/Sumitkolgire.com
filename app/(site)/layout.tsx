@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { DarkPageEffects } from "@/components/layout/DarkPageEffects";
 import { SmoothScrollProvider } from "@/components/layout/SmoothScrollProvider";
 import { PixelBlast } from "@/components/effects/PixelBlast";
+import { ServiceWorkerRegister } from "@/components/utils/ServiceWorkerRegister";
 
 // ── FONTS ─────────────────────────────────────────────────
 // Self-hosted via next/font — zero FOUT, zero CLS
@@ -87,6 +88,7 @@ export default function RootLayout({
       className={`${instrumentSerif.variable} ${geistMono.variable} ${geist.variable}`}
     >
       <body className="antialiased" style={{ position: "relative" }}>
+        <ServiceWorkerRegister />
         {/* Skip link — WCAG 2.4.1: bypass navigation for keyboard/screen reader users */}
         <a href="#main-content" className="skip-link">
           Skip to main content

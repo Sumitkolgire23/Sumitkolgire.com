@@ -30,7 +30,7 @@ jobs:
       - name: ESLint — lint
         run: npm run lint
 
-      - name: Next.js — build
+      - name: Next.js — build and analyze
         env:
           # Stub required env vars so the build doesn't crash
           # Real secrets live in Vercel — never commit them here
@@ -42,4 +42,7 @@ jobs:
           NEXT_PUBLIC_SANITY_API_VERSION: "2024-01-01"
           # IP_HASH_SALT not needed in CI build (guard only throws in runtime)
           IP_HASH_SALT: "ci-build-stub"
-        run: npm run build
+        run: npm run analyze
+
+      - name: Bundle size check
+        run: node scripts/check-bundle-size.js

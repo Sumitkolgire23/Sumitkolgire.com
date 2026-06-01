@@ -29,7 +29,7 @@ export function SealStamp({
     if (variant === "kanji") {
       // Kanji / Katakana variant phonetically matching "Sumit"
       return (
-        <span className="seal-stamp-kanji" style={{ writingMode: "vertical-rl", fontFamily: "'Noto Serif JP', 'Source Han Serif JP', serif", fontWeight: 700 }}>
+        <span className="seal-stamp-kanji" style={{ writingMode: "vertical-rl", fontFamily: "'Noto Serif JP Subset', 'Noto Serif JP', 'Source Han Serif JP', serif", fontWeight: 700 }}>
           スミット
         </span>
       );
@@ -60,7 +60,7 @@ export function SealStamp({
             stroke="none"
             fontSize="32"
             fontWeight="bold"
-            fontFamily="'Noto Serif JP', 'Source Han Serif JP', serif"
+            fontFamily="'Noto Serif JP Subset', 'Noto Serif JP', 'Source Han Serif JP', serif"
           >
             墨
           </text>
