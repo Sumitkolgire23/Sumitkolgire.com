@@ -49,8 +49,11 @@ export function ScriptoriumWorkspaceClient({ initialDrafts }: ScriptoriumWorkspa
 
     if (node.type === "doc") {
       node.content?.forEach((child: any) => {
+        if (child.type === "privateComment") return;
         markdown += jsonToMarkdown(child) + "\n\n";
       });
+    } else if (node.type === "privateComment") {
+      return "";
     } else if (node.type === "heading") {
       const level = node.attrs?.level || 1;
       const prefix = "#".repeat(level) + " ";
@@ -76,8 +79,11 @@ export function ScriptoriumWorkspaceClient({ initialDrafts }: ScriptoriumWorkspa
 
     if (node.type === "doc") {
       node.content?.forEach((child: any) => {
+        if (child.type === "privateComment") return;
         html += jsonToHtml(child);
       });
+    } else if (node.type === "privateComment") {
+      return "";
     } else if (node.type === "heading") {
       const lvl = node.attrs?.level || 1;
       html += `<h${lvl}>${node.content?.map((c: any) => c.text).join("") || ""}</h${lvl}>`;

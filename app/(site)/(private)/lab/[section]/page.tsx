@@ -7,6 +7,7 @@ import { ResearchUploadZone } from "@/components/lab/ResearchUploadZone";
 import { PromoteButton } from "@/components/lab/PromoteButton";
 import { IdeasKanbanView } from "@/components/lab/IdeasKanbanView";
 import { DiaryCalendarView } from "@/components/lab/DiaryCalendarView";
+import { BatchResourceImporter } from "@/components/lab/BatchResourceImporter";
 
 /* Type maps */
 const TYPE_CLASS: Record<string, string> = {
@@ -198,6 +199,15 @@ export default async function SectionFeedPage({
               <form action={newAction}><button type="submit" className="btn btn-primary">+ Add item</button></form>
             </div>
           </div>
+          {/* Batch Importer */}
+          <details style={{ marginBottom: "20px", border: "1px solid var(--border)", padding: "12px", background: "var(--bg2)", borderRadius: "2px" }}>
+            <summary style={{ fontFamily: "var(--mono)", fontSize: "10px", color: "var(--text3)", cursor: "pointer", userSelect: "none" }}>
+              ▼ BATCH IMPORT URLS
+            </summary>
+            <div style={{ marginTop: "12px" }}>
+              <BatchResourceImporter />
+            </div>
+          </details>
           {/* Status tabs */}
           <div className="reading-status-tabs">
             {STATUS_TABS.map((tab) => {

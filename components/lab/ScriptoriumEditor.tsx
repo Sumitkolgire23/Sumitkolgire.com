@@ -6,7 +6,8 @@ import Underline from "@tiptap/extension-underline";
 import LinkExt from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Search, Heading2, Heading3, Quote, Code, Minus, Calendar, AlertCircle } from "lucide-react";
+import { Search, Heading2, Heading3, Quote, Code, Minus, Calendar, AlertCircle, EyeOff } from "lucide-react";
+import { HeadingFolding, PrivateComment, DragHandleExtension } from "./ScriptoriumExtensions";
 
 interface ScriptoriumEditorProps {
   draftId: string;
@@ -44,7 +45,12 @@ export function ScriptoriumEditor({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit,
+      StarterKit.configure({
+        heading: false,
+      }),
+      HeadingFolding.configure({ levels: [1, 2, 3, 4, 5, 6] }),
+      PrivateComment,
+      DragHandleExtension,
       Underline,
       LinkExt.configure({ openOnClick: false }),
       Placeholder.configure({ placeholder: "Start writing in the Scriptorium. Type '/' for block commands..." }),
@@ -201,6 +207,7 @@ export function ScriptoriumEditor({
     { id: "h3", label: "Heading 3", icon: <Heading3 size={12} />, action: () => editor?.chain().focus().toggleHeading({ level: 3 }).run() },
     { id: "quote", label: "Blockquote", icon: <Quote size={12} />, action: () => editor?.chain().focus().toggleBlockquote().run() },
     { id: "code", label: "Code Block", icon: <Code size={12} />, action: () => editor?.chain().focus().toggleCodeBlock().run() },
+    { id: "private-comment", label: "Private Comment", icon: <EyeOff size={12} />, action: () => (editor?.chain().focus() as any).togglePrivateComment().run() },
     { id: "divider", label: "Brushed Divider", icon: <Minus size={12} />, action: () => editor?.chain().focus().setHorizontalRule().run() },
     { id: "callout-note", label: "Note Callout", icon: <AlertCircle size={12} />, action: () => editor?.chain().focus().insertContent("> [!NOTE]\n> ").run() },
     { id: "callout-warning", label: "Warning Callout", icon: <AlertCircle size={12} style={{ color: "var(--amber)" }} />, action: () => editor?.chain().focus().insertContent("> [!WARNING]\n> ").run() },

@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import LabEditor from "@/components/lab/LabEditor";
 import MetadataPanel from "@/components/lab/MetadataPanel";
+import { ReadingDetailView } from "@/components/lab/ReadingDetailView";
 
 const SECTION_MAP: Record<string, string> = {
   diary: "Daily Diary", research: "Research",
@@ -33,6 +34,8 @@ export default async function LabEntryPage({
 
   if (!entry) notFound();
 
+  const isReading = section === "reading";
+
   return (
     <>
       {/* Editor occupies lab-main (center column of the shell grid) */}
@@ -49,13 +52,21 @@ export default async function LabEntryPage({
           </span>
         </div>
 
-        <LabEditor
-          entryId={entry.id}
-          section={section}
-          initialTitle={entry.title}
-          initialContent={entry.content}
-          initialTags={entry.tags}
-        />
+        {isReading ? (
+          <ReadingDetailView
+            entryId={entry.id}
+            initialTitle={entry.title}
+            initialContent={entry.content}
+          />
+        ) : (
+          <LabEditor
+            entryId={entry.id}
+            section={section}
+            initialTitle={entry.title}
+            initialContent={entry.content}
+            initialTags={entry.tags}
+          />
+        )}
       </div>
 
       {/*
@@ -77,3 +88,4 @@ export default async function LabEntryPage({
     </>
   );
 }
+

@@ -1,1 +1,8 @@
-export { NextStudio as default } from 'next-sanity/studio';
+'use client';
+
+import { NextStudio } from 'next-sanity/studio';
+import config from '../../../sanity.config';
+
+export default function StudioPage() {
+  return <NextStudio config={config} />;
+}

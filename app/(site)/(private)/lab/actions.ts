@@ -261,3 +261,117 @@ export async function fetchArxivMetadata(id: string): Promise<{ title: string; u
     return { title: "", url: "", error: "Could not fetch arXiv metadata. Check the ID." };
   }
 }
+
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&mdash;/g, "—")
+    .replace(/&ndash;/g, "–")
+    .replace(/&lsquo;/g, "‘")
+    .replace(/&rsquo;/g, "’")
+    .replace(/&ldquo;/g, "“")
+    .replace(/&rdquo;/g, "”");
+}
+
+/** Batch import resource/reading references from comma-separated URLs */
+export async function importBatchReferences(urlsString: string): Promise<{ count: number; error?: string }> {
+  try {
+    const { supabase, user } = await getAuthClient();
+
+    const urls = urlsString
+      .split(",")
+      .map((url) => url.trim())
+      .filter((url) => {
+        try {
+          new URL(url);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+
+    if (urls.length === 0) {
+      return { count: 0, error: "No valid URLs provided." };
+    }
+
+    let successCount = 0;
+
+    for (const url of urls) {
+      let title = "";
+      let description = "";
+
+      try {
+        const parsedUrl = new URL(url);
+        const domainName = parsedUrl.hostname.replace("www.", "");
+        
+        const response = await fetch(url, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+          },
+          signal: AbortSignal.timeout(5000),
+        });
+
+        if (response.ok) {
+          const html = await response.text();
+          const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+          if (titleMatch) {
+            title = decodeHtmlEntities(titleMatch[1].trim());
+          }
+
+          const descMatch = 
+            html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([\s\S]*?)["']/i) ||
+            html.match(/<meta[^>]+content=["']([\s\S]*?)["'][^>]+name=["']description["']/i) ||
+            html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([\s\S]*?)["']/i) ||
+            html.match(/<meta[^>]+content=["']([\s\S]*?)["'][^>]+property=["']og:description["']/i);
+          if (descMatch) {
+            description = decodeHtmlEntities(descMatch[1].trim());
+          }
+        }
+
+        if (!title) {
+          const pathSegments = parsedUrl.pathname.split("/").filter(Boolean);
+          const lastSegment = pathSegments.pop() || domainName;
+          title = lastSegment.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+        }
+      } catch (e) {
+        console.warn(`Scraping failed for ${url}`, e);
+        try {
+          title = new URL(url).hostname.replace("www.", "");
+        } catch {
+          title = "Untitled Reference";
+        }
+      }
+
+      const { error } = await supabase
+        .from("lab_entries")
+        .insert({
+          user_id: user.id,
+          type: "reference",
+          title: title || "Untitled Reference",
+          content: {
+            url,
+            description,
+            notes: "",
+          },
+          tags: ["want"],
+        });
+
+      if (!error) {
+        successCount++;
+      } else {
+        console.error(`DB insert failed for ${url}:`, error.message);
+      }
+    }
+
+    revalidatePath("/lab");
+    return { count: successCount };
+  } catch (err: any) {
+    return { count: 0, error: err.message || "Unauthorized" };
+  }
+}
+
