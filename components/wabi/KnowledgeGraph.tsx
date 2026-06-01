@@ -86,11 +86,100 @@ export function KnowledgeGraph() {
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
 
+  // Fallback / explorer / minimap states
+  const [isMobile, setIsMobile] = useState(false);
+  const [mobileSearchQuery, setMobileSearchQuery] = useState("");
+  const [similarDocs, setSimilarDocs] = useState<any[]>([]);
+  const [loadingSimilarity, setLoadingSimilarity] = useState(false);
+
   // SVG & Zoom references
   const svgRef = useRef<SVGSVGElement | null>(null);
   const zoomGroupRef = useRef<SVGGElement | null>(null);
   const simulationRef = useRef<d3.Simulation<GraphNode, GraphLink> | null>(null);
   const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+  const minimapSvgRef = useRef<SVGSVGElement | null>(null);
+
+  // Helper Segment Extractor
+  const urlSlug = (pathSlug: string) => {
+    return pathSlug.split("/").pop() ?? pathSlug;
+  };
+
+  // Detect mobile viewport
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
+
+  // Fetch semantic similarities
+  useEffect(() => {
+    if (!selectedNode || selectedNode.type === "tag") {
+      setSimilarDocs([]);
+      return;
+    }
+
+    const fetchSimilarity = async () => {
+      setLoadingSimilarity(true);
+      try {
+        const slugSegment = selectedNode.id.split(":").pop() || selectedNode.id;
+        const contentId = `${selectedNode.type}s/${slugSegment}`;
+
+        const res = await fetch(`/api/graph/similarity?slug=${encodeURIComponent(contentId)}`);
+        if (res.ok) {
+          const json = await res.json();
+          setSimilarDocs(json.results || []);
+        }
+      } catch (err) {
+        console.error("Error fetching similarity:", err);
+      } finally {
+        setLoadingSimilarity(false);
+      }
+    };
+
+    fetchSimilarity();
+  }, [selectedNode]);
+
+  // Connections Explorer: calculate first degree connected nodes
+  const firstDegreeConnections = useMemo(() => {
+    if (!selectedNode || !data) return [];
+    const connections = new Set<string>();
+    data.links.forEach((l) => {
+      const sourceId = typeof l.source === "string" ? l.source : (l.source as any).id;
+      const targetId = typeof l.target === "string" ? l.target : (l.target as any).id;
+      if (sourceId === selectedNode.id) {
+        connections.add(targetId);
+      } else if (targetId === selectedNode.id) {
+        connections.add(sourceId);
+      }
+    });
+
+    return data.nodes.filter((n) => connections.has(n.id) && n.id !== selectedNode.id);
+  }, [selectedNode, data]);
+
+  const getGraphNodeForSimilarDoc = (similarDocId: string, type: string) => {
+    const slugSegment = similarDocId.split("/").pop();
+    const nodeId = `${type}:${slugSegment}`;
+    return data?.nodes.find((n) => n.id === nodeId);
+  };
+
+  // Mobile layout filtering
+  const mobileFilteredNodes = useMemo(() => {
+    if (!data) return [];
+    let nodes = data.nodes.filter((n) => activeFilters.has(n.type));
+    if (mobileSearchQuery.trim()) {
+      const q = mobileSearchQuery.toLowerCase();
+      nodes = nodes.filter(
+        (n) =>
+          n.label.toLowerCase().includes(q) ||
+          n.type.toLowerCase().includes(q) ||
+          (n.tags && n.tags.some((t) => t.toLowerCase().includes(q)))
+      );
+    }
+    return nodes;
+  }, [data, activeFilters, mobileSearchQuery]);
 
   // 1. Fetch graph data
   useEffect(() => {
@@ -230,6 +319,38 @@ export function KnowledgeGraph() {
       .scaleExtent([0.15, 4.0])
       .on("zoom", (event) => {
         zoomGroup.attr("transform", event.transform);
+
+        // Update minimap viewport directly
+        if (svgRef.current && minimapSvgRef.current) {
+          const xExtent = d3.extent(filteredData.nodes, d => d.x ?? 0) as [number, number];
+          const yExtent = d3.extent(filteredData.nodes, d => d.y ?? 0) as [number, number];
+          const xMin = xExtent[0] ?? 0;
+          const xMax = xExtent[1] ?? width;
+          const yMin = yExtent[0] ?? 0;
+          const yMax = yExtent[1] ?? height;
+
+          const nodeW = xMax - xMin || 1;
+          const nodeH = yMax - yMin || 1;
+
+          const minimapWidth = 160;
+          const minimapHeight = 120;
+
+          const scale = Math.min((minimapWidth - 16) / nodeW, (minimapHeight - 16) / nodeH);
+          const xOffset = (minimapWidth - nodeW * scale) / 2 - xMin * scale;
+          const yOffset = (minimapHeight - nodeH * scale) / 2 - yMin * scale;
+
+          const vx = (-event.transform.x / event.transform.k) * scale + xOffset;
+          const vy = (-event.transform.y / event.transform.k) * scale + yOffset;
+          const vw = (width / event.transform.k) * scale;
+          const vh = (height / event.transform.k) * scale;
+
+          d3.select(minimapSvgRef.current)
+            .select(".minimap-viewport")
+            .attr("x", vx)
+            .attr("y", vy)
+            .attr("width", vw)
+            .attr("height", vh);
+        }
       });
 
     zoomBehaviorRef.current = zoom;
@@ -375,6 +496,60 @@ export function KnowledgeGraph() {
         .attr("y2", (d) => (d.target as any).y);
 
       node.attr("transform", (d) => `translate(${d.x},${d.y})`);
+
+      // Update minimap nodes and viewport box during tick
+      if (minimapSvgRef.current) {
+        const xExtent = d3.extent(filteredData.nodes, d => d.x ?? 0) as [number, number];
+        const yExtent = d3.extent(filteredData.nodes, d => d.y ?? 0) as [number, number];
+        const xMin = xExtent[0] ?? 0;
+        const xMax = xExtent[1] ?? width;
+        const yMin = yExtent[0] ?? 0;
+        const yMax = yExtent[1] ?? height;
+
+        const nodeW = xMax - xMin || 1;
+        const nodeH = yMax - yMin || 1;
+
+        const minimapWidth = 160;
+        const minimapHeight = 120;
+
+        const scale = Math.min((minimapWidth - 16) / nodeW, (minimapHeight - 16) / nodeH);
+        const xOffset = (minimapWidth - nodeW * scale) / 2 - xMin * scale;
+        const yOffset = (minimapHeight - nodeH * scale) / 2 - yMin * scale;
+
+        const mapX = (x: number) => x * scale + xOffset;
+        const mapY = (y: number) => y * scale + yOffset;
+
+        const minimapNodesG = d3.select(minimapSvgRef.current).select(".minimap-nodes");
+        const miniDots = minimapNodesG
+          .selectAll<SVGCircleElement, GraphNode>("circle")
+          .data(filteredData.nodes, (d) => d.id);
+
+        miniDots.enter()
+          .append("circle")
+          .attr("r", 1.5)
+          .attr("fill", (d) => TYPE_COLORS[d.type]?.hex ?? "var(--text)")
+          .merge(miniDots as any)
+          .attr("cx", (d) => mapX(d.x ?? 0))
+          .attr("cy", (d) => mapY(d.y ?? 0));
+
+        miniDots.exit().remove();
+
+        // Also update viewport box
+        if (svgRef.current) {
+          const transform = d3.zoomTransform(svgRef.current);
+          const vx = (-transform.x / transform.k) * scale + xOffset;
+          const vy = (-transform.y / transform.k) * scale + yOffset;
+          const vw = (width / transform.k) * scale;
+          const vh = (height / transform.k) * scale;
+
+          d3.select(minimapSvgRef.current)
+            .select(".minimap-viewport")
+            .attr("x", vx)
+            .attr("y", vy)
+            .attr("width", vw)
+            .attr("height", vh);
+        }
+      }
     });
 
     // Drag handlers
@@ -398,7 +573,7 @@ export function KnowledgeGraph() {
     return () => {
       simulation.stop();
     };
-  }, [filteredData, loading, error]);
+  }, [filteredData, loading, error, isMobile]);
 
   // Handle Resize
   useEffect(() => {
@@ -496,6 +671,133 @@ export function KnowledgeGraph() {
         <span className="font-mono text-xs text-text3">
           Check if Velite and API endpoints are compiling correctly.
         </span>
+      </div>
+    );
+  }
+
+  // Mobile list view fallback
+  if (isMobile) {
+    return (
+      <div className="w-full flex flex-col bg-bg border border-border rounded overflow-hidden" style={{ minHeight: "70vh" }}>
+        {/* Mobile search header */}
+        <div className="p-4 border-b border-border bg-bg2/40 space-y-3">
+          <div className="relative flex items-center bg-bg3 border border-border rounded px-3 py-2 focus-within:border-seal transition-colors">
+            <Search className="w-4 h-4 text-text3 mr-2 shrink-0" />
+            <input
+              type="text"
+              value={mobileSearchQuery}
+              onChange={(e) => setMobileSearchQuery(e.target.value)}
+              placeholder="Search articles, projects, tags..."
+              className="w-full bg-transparent border-none outline-none text-xs text-ink placeholder:text-text4 font-sans"
+            />
+            {mobileSearchQuery && (
+              <button
+                onClick={() => setMobileSearchQuery("")}
+                className="p-0.5 rounded-full hover:bg-bg4 text-text3 transition-colors shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          
+          {/* Mobile Filter Chips */}
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {Object.keys(TYPE_COLORS).map((type) => {
+              const key = type as keyof typeof TYPE_COLORS;
+              const active = activeFilters.has(type);
+              return (
+                <button
+                  key={type}
+                  onClick={() => toggleFilter(type)}
+                  className={cn(
+                    "px-2.5 py-1 rounded font-mono text-[10px] border flex items-center gap-1.5 transition-all",
+                    active
+                      ? "bg-bg text-ink"
+                      : "bg-bg2/30 text-text4 border-transparent"
+                  )}
+                  style={{
+                    borderColor: active ? TYPE_COLORS[key].border : undefined,
+                    color: active ? TYPE_COLORS[key].text : undefined,
+                  }}
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{ backgroundColor: TYPE_COLORS[key].hex }}
+                  />
+                  {getReadableType(type)}s
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Mobile scroll list */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 max-h-[60vh] scrollbar-thin">
+          {mobileFilteredNodes.length === 0 ? (
+            <div className="text-center py-12">
+              <p className="font-mono text-xs text-text3">No matching nodes found.</p>
+            </div>
+          ) : (
+            mobileFilteredNodes.map((node) => (
+              <div
+                key={node.id}
+                className="p-3.5 rounded border border-border/50 bg-bg2/25 hover:bg-bg2/60 transition-colors space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="px-1.5 py-0.5 rounded font-mono text-[9px] border font-semibold uppercase tracking-wider"
+                    style={{
+                      color: TYPE_COLORS[node.type].text,
+                      borderColor: TYPE_COLORS[node.type].border,
+                      backgroundColor: TYPE_COLORS[node.type].bg,
+                    }}
+                  >
+                    {getReadableType(node.type)}
+                  </span>
+                  {node.date && (
+                    <span className="font-mono text-[9px] text-text4">
+                      {node.date}
+                    </span>
+                  )}
+                </div>
+
+                <h4 className="font-serif text-sm font-bold text-ink italic leading-snug">
+                  {node.label}
+                </h4>
+
+                {node.description && (
+                  <p className="text-xs text-text2 leading-relaxed line-clamp-3">
+                    {node.description}
+                  </p>
+                )}
+
+                {node.tags && node.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {node.tags.map((t) => (
+                      <span
+                        key={t}
+                        className="px-1.5 py-0.5 bg-bg4 border border-border/40 rounded font-mono text-[9px] text-text3"
+                      >
+                        #{t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {node.type !== "tag" && (
+                  <div className="pt-2">
+                    <a
+                      href={node.url}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-mono text-seal hover:underline"
+                    >
+                      Read full content →
+                    </a>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
       </div>
     );
   }
@@ -652,6 +954,24 @@ export function KnowledgeGraph() {
             </div>
           </div>
         )}
+
+        {/* GRAPH-MINIMAP */}
+        <div 
+          className="absolute bottom-4 right-4 z-50 bg-bg3/90 backdrop-blur border border-border rounded shadow-lg overflow-hidden pointer-events-none"
+          style={{ width: "160px", height: "120px" }}
+        >
+          <svg ref={minimapSvgRef} className="w-full h-full block bg-bg/50">
+            <g className="minimap-nodes" />
+            <rect
+              className="minimap-viewport"
+              fill="none"
+              stroke="var(--seal)"
+              strokeWidth="1.2"
+              strokeDasharray="2,2"
+              opacity="0.75"
+            />
+          </svg>
+        </div>
       </div>
 
       {/* 5. SIDEBAR DETAILS DRAWER */}
@@ -729,6 +1049,93 @@ export function KnowledgeGraph() {
                       </button>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {/* GRAPH-EXPLORER: Connections Explorer Sidebar */}
+              {firstDegreeConnections.length > 0 && (
+                <div className="space-y-2 pt-3 border-t border-border/40">
+                  <span className="font-mono text-[9px] text-text3 uppercase tracking-wider block">
+                    Connected Nodes ({firstDegreeConnections.length})
+                  </span>
+                  <div className="space-y-1.5">
+                    {firstDegreeConnections.map((node) => (
+                      <button
+                        key={node.id}
+                        onClick={() => centerNode(node)}
+                        className="w-full flex items-center justify-between p-2 rounded bg-bg4/35 border border-border/40 hover:border-seal hover:bg-bg4/60 transition-all text-left text-xs text-ink-mid group"
+                      >
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <span className="font-serif italic font-medium truncate text-ink group-hover:text-seal">
+                            {node.label}
+                          </span>
+                          <span className="font-mono text-[8px] text-text3 uppercase tracking-wider">
+                            {getReadableType(node.type)}
+                          </span>
+                        </div>
+                        <MousePointerClick className="w-3.5 h-3.5 text-text3 opacity-0 group-hover:opacity-100 shrink-0 ml-2" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Semantic connections (Cosine similarity) */}
+              {selectedNode.type !== "tag" && (
+                <div className="space-y-2 pt-3 border-t border-border/40">
+                  <span className="font-mono text-[9px] text-text3 uppercase tracking-wider block">
+                    Semantic Connections (AI)
+                  </span>
+                  {loadingSimilarity ? (
+                    <div className="flex items-center gap-2 py-3 text-text3 font-mono text-[10px]">
+                      <div className="w-3.5 h-3.5 rounded-full border border-t-transparent border-seal animate-spin" />
+                      Finding semantic paths...
+                    </div>
+                  ) : similarDocs.length === 0 ? (
+                    <p className="text-[10px] text-text4 font-mono">No similar concepts found.</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {similarDocs.map((doc) => {
+                        const graphNode = getGraphNodeForSimilarDoc(doc.id, doc.type);
+                        return (
+                          <div
+                            key={doc.id}
+                            className="p-2 rounded bg-bg2/40 border border-border/30 flex flex-col gap-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="font-mono text-[8px] text-text3 uppercase tracking-wider">
+                                {getReadableType(doc.type)}
+                              </span>
+                              <span className="font-mono text-[9px] text-gold font-bold">
+                                {Math.round(doc.similarity * 100)}% Match
+                              </span>
+                            </div>
+                            <h5 className="font-serif text-xs italic text-ink leading-snug">
+                              {doc.title}
+                            </h5>
+                            <div className="flex items-center gap-2 pt-1 border-t border-border/20">
+                              <a
+                                href={doc.url}
+                                className="text-[9px] font-mono text-seal hover:underline inline-flex items-center gap-1"
+                              >
+                                <BookOpen className="w-2.5 h-2.5" />
+                                Read
+                              </a>
+                              {graphNode && (
+                                <button
+                                  onClick={() => centerNode(graphNode)}
+                                  className="text-[9px] font-mono text-text3 hover:text-ink hover:underline inline-flex items-center gap-1 ml-auto"
+                                >
+                                  <MousePointerClick className="w-2.5 h-2.5" />
+                                  Show on Graph
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
