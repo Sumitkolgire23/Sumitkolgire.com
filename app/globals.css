@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'Noto Serif JP Subset';
+  src: url('/fonts/noto-serif-jp-subset.woff2') format('woff2'),
+       url('/fonts/noto-serif-jp-subset.woff') format('woff');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 /*
  * ──────────────────────────────────────────────────────────
  * CASCADE LAYER ARCHITECTURE
@@ -314,9 +323,38 @@ pre code {
 ::-webkit-scrollbar-thumb:hover { background: var(--text4); }
 
 /* ── FOCUS STYLES ──────────────────────────────────────── */
+:focus {
+  outline: none;
+}
+
+a,
+button,
+input,
+textarea,
+select,
+[role="button"],
+[tabindex] {
+  transition-property: outline, outline-offset, box-shadow, transform;
+  transition-duration: 0.2s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 :focus-visible {
-  outline: 1px solid var(--seal);
-  outline-offset: 3px;
+  outline: 2px solid var(--seal);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 4px rgba(196, 30, 58, 0.15);
+}
+
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible {
+  transform: scale(1.015);
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--seal);
 }
 
 /* ── INK DIVIDER ────────────────────────────────────────── */

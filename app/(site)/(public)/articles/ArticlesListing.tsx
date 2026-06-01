@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { SearchInput } from "@/components/wabi/SearchInput";
 
@@ -29,6 +29,38 @@ export function ArticlesListing({ allArticles, allTags, initialTag }: ArticlesLi
   const [activeTag, setActiveTag] = useState<string | null>(initialTag);
   const [searchQuery, setSearchQuery] = useState("");
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
+  const [progresses, setProgresses] = useState<Record<string, number>>({});
+  const [lastRead, setLastRead] = useState<{ slug: string; title: string; progress: number; scrollY: number } | null>(null);
+
+  useEffect(() => {
+    // Load progresses
+    const loaded: Record<string, number> = {};
+    allArticles.forEach(a => {
+      const urlSafe = a.slug.split("/").pop() ?? a.slug;
+      const progressVal = localStorage.getItem(`reading-progress:${urlSafe}`);
+      if (progressVal) {
+        const p = parseFloat(progressVal);
+        if (!Number.isNaN(p) && p > 0) {
+          loaded[a.slug] = p;
+        }
+      }
+    });
+    setProgresses(loaded);
+
+    // Load last read article
+    const lastReadStr = localStorage.getItem("last-read-article");
+    if (lastReadStr) {
+      try {
+        const parsed = JSON.parse(lastReadStr);
+        // Only show if the progress is in-progress (e.g. between 2% and 98%)
+        if (parsed && parsed.slug && parsed.progress > 2 && parsed.progress < 98) {
+          setLastRead(parsed);
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+  }, [allArticles]);
 
   const filteredArticles = useMemo(() => {
     let result = allArticles;
@@ -61,6 +93,74 @@ export function ArticlesListing({ allArticles, allTags, initialTag }: ArticlesLi
       maxWidth: "var(--site-width)",
       margin: "0 auto",
     }} className="articles-grid">
+      
+      {/* ── RETURN TO LAST READ CARD ──────────────────────── */}
+      {lastRead && (
+        <div style={{
+          gridColumn: "1 / -1",
+          background: "var(--seal3)",
+          border: "1px solid var(--seal)",
+          padding: "16px 20px",
+          borderRadius: "4px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "20px",
+          flexWrap: "wrap",
+          marginBottom: "-20px",
+          animation: "ink-fade-in 0.4s ease-out forwards",
+        }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+            <span style={{ fontFamily: "var(--mono)", fontSize: "9px", color: "var(--seal)", letterSpacing: ".08em", textTransform: "uppercase", fontWeight: 600 }}>
+              Resume Reading
+            </span>
+            <h4 style={{ fontFamily: "var(--serif)", fontSize: "1.1rem", fontStyle: "italic", margin: 0, color: "var(--text)" }}>
+              {lastRead.title}
+            </h4>
+            <span style={{ fontFamily: "var(--mono)", fontSize: "10px", color: "var(--text3)" }}>
+              You read {Math.round(lastRead.progress)}% of this article.
+            </span>
+          </div>
+          <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+            <button 
+              onClick={() => {
+                localStorage.removeItem("last-read-article");
+                setLastRead(null);
+              }}
+              style={{
+                background: "none",
+                border: "none",
+                color: "var(--text4)",
+                fontFamily: "var(--mono)",
+                fontSize: "11px",
+                cursor: "pointer",
+                padding: "8px 12px",
+              }}
+            >
+              Dismiss
+            </button>
+            <Link 
+              href={`/articles/${lastRead.slug}?resume=true`}
+              style={{
+                background: "var(--seal)",
+                color: "#fff",
+                fontFamily: "var(--mono)",
+                fontSize: "10px",
+                letterSpacing: ".06em",
+                textTransform: "uppercase",
+                padding: "8px 16px",
+                borderRadius: "2px",
+                textDecoration: "none",
+                display: "inline-block",
+                transition: "opacity 0.2s",
+              }}
+              className="hover:opacity-90"
+            >
+              Return to Position →
+            </Link>
+          </div>
+        </div>
+      )}
       
       {/* ── SIDEBAR (Sticky on Desktop) ───────────────────── */}
       <aside className={`filters-sidebar ${isMobileFiltersOpen ? 'open' : ''}`}>
@@ -194,8 +294,33 @@ export function ArticlesListing({ allArticles, allTags, initialTag }: ArticlesLi
                         </span>
                       ))}
                     </div>
+                    {progresses[article.slug] !== undefined && (
+                      <>
+                        <span style={{ color: "var(--border)", marginLeft: article.readingTime ? "0" : "auto" }}>/</span>
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                          <span 
+                            style={{ 
+                              fontFamily: "var(--mono)", 
+                              fontSize: "9px", 
+                              color: progresses[article.slug] >= 99 ? "var(--moss)" : "var(--gold)", 
+                              letterSpacing: ".06em" 
+                            }}
+                          >
+                            {progresses[article.slug] >= 99 ? "READ" : `${Math.round(progresses[article.slug])}%`}
+                          </span>
+                          <div style={{ width: "32px", height: "3px", background: "var(--border)", borderRadius: "1px", overflow: "hidden", display: "inline-flex" }}>
+                            <div style={{ 
+                              width: `${progresses[article.slug]}%`, 
+                              height: "100%", 
+                              background: progresses[article.slug] >= 99 ? "var(--moss)" : "var(--gold)",
+                              transition: "width 0.3s ease"
+                            }} />
+                          </div>
+                        </div>
+                      </>
+                    )}
                     {article.readingTime && (
-                      <span style={{ fontFamily: "var(--mono)", fontSize: "9px", color: "var(--text4)", letterSpacing: ".06em", marginLeft: "auto" }}>
+                      <span style={{ fontFamily: "var(--mono)", fontSize: "9px", color: "var(--text4)", letterSpacing: ".06em", marginLeft: progresses[article.slug] !== undefined ? "0" : "auto" }}>
                         {article.readingTime} min read
                       </span>
                     )}

@@ -38,6 +38,15 @@ export function HomeStatsBar({
     // Register ScrollTrigger safely
     gsap.registerPlugin(ScrollTrigger);
 
+    // Custom organic ease (easeInOutExpo: acceleration and deceleration phases)
+    const organicEase = (t: number) => {
+      if (t === 0) return 0;
+      if (t === 1) return 1;
+      return t < 0.5
+        ? Math.pow(2, 20 * t - 10) / 2
+        : (2 - Math.pow(2, -20 * t + 10)) / 2;
+    };
+
     const checkAnimations = getFeatureFlags().scrollAnimations;
     const reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -57,7 +66,7 @@ export function HomeStatsBar({
     const projectsAnim = gsap.to(projectsObj, {
       val: liveProjects,
       duration: 1.2,
-      ease: "power2.out",
+      ease: organicEase,
       onUpdate: () => {
         if (projectsRef.current) {
           projectsRef.current.textContent = String(Math.floor(projectsObj.val));
@@ -77,7 +86,7 @@ export function HomeStatsBar({
       streakAnim = gsap.to(streakObj, {
         val: liveStreak,
         duration: 1.2,
-        ease: "power2.out",
+        ease: organicEase,
         onUpdate: () => {
           if (streakRef.current) {
             streakRef.current.textContent = String(Math.floor(streakObj.val));
@@ -98,7 +107,7 @@ export function HomeStatsBar({
       wordsAnim = gsap.to(wordsObj, {
         val: liveWords,
         duration: 1.5,
-        ease: "power2.out",
+        ease: organicEase,
         onUpdate: () => {
           if (wordsRef.current) {
             wordsRef.current.textContent = Math.floor(wordsObj.val).toLocaleString();

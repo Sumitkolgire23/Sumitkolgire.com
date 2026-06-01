@@ -9,6 +9,7 @@ import { InkDivider } from "@/components/wabi/InkDivider";
 import { TableOfContents } from "@/components/wabi/TableOfContents";
 import { ReactionBar } from "@/components/wabi/ReactionBar";
 import { ScrollMemory } from "@/components/wabi/ScrollMemory";
+import { ReadingProgressTracker } from "@/components/wabi/ReadingProgressTracker";
 import { ReaderControls } from "@/components/wabi/ReaderControls";
 import Link from "next/link";
 import { GlowCard } from "@/components/ui/GlowCard";
@@ -71,6 +72,9 @@ export default async function ArticlePage({
     <>
       {/* ── READING PROGRESS BAR ────────────────────── */}
       <div className="reading-bar css-scroll" aria-hidden="true" />
+
+      {/* ── READING PROGRESS TRACKER ────────────────── */}
+      <ReadingProgressTracker slug={slug} title={article.title} />
 
       {/* ── SPATIAL MEMORY ──────────────────────────── */}
       <ScrollMemory />
