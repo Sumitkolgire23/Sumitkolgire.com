@@ -1,10 +1,14 @@
 "use server";
 
-import { createClient } from "@/utils/supabase/server";
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { checkOwner } from "@/lib/auth";
 
 export async function createDiaryEntry(prevState: { error: string } | undefined, formData: FormData) {
+  const owner = await checkOwner();
+  if (!owner.ok) {
+    return { error: "Unauthorized" };
+  }
+
   const content = formData.get("content") as string;
   const mood = formData.get("mood") as string;
   const isPublic = formData.get("isPublic") === "on";
@@ -13,19 +17,10 @@ export async function createDiaryEntry(prevState: { error: string } | undefined,
     return { error: "Content is required." };
   }
 
-  const cookieStore = await cookies();
-  const supabase = await createClient(cookieStore);
-
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { error: "Unauthorized" };
-  }
-
   const wordCount = content.split(/\s+/).filter((w) => w.length > 0).length;
 
-  const { error } = await supabase.from("diary_entries").insert({
-    user_id: user.id,
+  const { error } = await owner.supabase.from("diary_entries").insert({
+    user_id: owner.user.id,
     content,
     mood: mood || "reflection",
     is_public: isPublic,

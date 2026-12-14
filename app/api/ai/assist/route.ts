@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
+import { checkOwner, ownerDenied } from "@/lib/auth";
 
 // Initialize Anthropic client safely
 const apiKey = process.env.ANTHROPIC_API_KEY || "";
 const anthropic = apiKey ? new Anthropic({ apiKey }) : null;
 
 export async function POST(req: NextRequest) {
+  const owner = await checkOwner();
+  const denied = ownerDenied(owner);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { content, outline, request } = body;
@@ -51,8 +56,8 @@ export async function POST(req: NextRequest) {
       console.warn("[assist] Claude API request failed:", apiErr);
       return NextResponse.json({ suggestion: fallbackResponse });
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Assist API error:", err);
-    return NextResponse.json({ error: err.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to generate suggestions" }, { status: 500 });
   }
 }

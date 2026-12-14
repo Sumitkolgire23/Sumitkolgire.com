@@ -2,12 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { getAllTags } from "@/lib/velite";
 import { withAnthropicRetry } from "@/lib/retry";
+import { checkOwner, ownerDenied } from "@/lib/auth";
 
 // Initialize Anthropic client safely
 const apiKey = process.env.ANTHROPIC_API_KEY || "";
 const anthropic = apiKey ? new Anthropic({ apiKey }) : null;
 
 export async function POST(req: NextRequest) {
+  const owner = await checkOwner();
+  const denied = ownerDenied(owner);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { title, content } = body;
@@ -84,8 +89,8 @@ Return ONLY a valid JSON array of string tags, and absolutely nothing else. No m
 
     // Return fallback if Claude call fails or output is malformed
     return NextResponse.json({ tags: generateFallbackTags() });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Autotag API error:", err);
-    return NextResponse.json({ error: err.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to generate tags" }, { status: 500 });
   }
 }

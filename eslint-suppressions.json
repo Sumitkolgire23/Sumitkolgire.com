@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "app/(site)/(private)/lab/actions.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "app/(site)/(private)/lab/changelog/page.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -77,32 +72,7 @@
       "count": 9
     }
   },
-  "app/api/ai/assist/route.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "app/api/ai/autotag/route.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "app/api/ai/diary-summary/route.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "app/api/ai/expand-idea/route.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "app/api/ai/feedback/route.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "app/api/ai/resource-fill/route.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     }

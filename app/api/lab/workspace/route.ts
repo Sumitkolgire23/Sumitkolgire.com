@@ -1,36 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { db } from "@/lib/db";
-import { workspaceDrafts, users } from "@/db/schema";
+import { workspaceDrafts } from "@/db/schema";
 import { eq, and, desc } from "drizzle-orm";
-import { createClient } from "@/utils/supabase/server";
+import { checkOwner, ownerDenied, resolveOwnerDbUserId } from "@/lib/auth";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
-// Helper to authenticate session and fetch local user.id from DB
-async function getAuthenticatedUser() {
-  const cookieStore = await cookies();
-  const supabase = await createClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
+const createDraftSchema = z.object({
+  title: z.string().min(1, "Title is required").max(300),
+  content: z.string().default("{}"),
+  type: z.string().max(50).default("free_write"),
+  status: z.string().max(50).default("draft"),
+});
 
-  if (!user || !user.email) return null;
+const patchDraftSchema = z.object({
+  id: z.string().uuid("Invalid draft ID"),
+  title: z.string().min(1).max(300).optional(),
+  content: z.string().optional(),
+  type: z.string().max(50).optional(),
+  status: z.string().max(50).optional(),
+});
 
-  // Resolve user.id from our database users table using email
-  const dbUser = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.email, user.email))
-    .limit(1);
-
-  return dbUser[0]?.id || null;
-}
-
-// GET all drafts or a single draft
+// GET all drafts or a single draft scoped to authenticated user
 export async function GET(request: NextRequest) {
+  const owner = await checkOwner();
+  if (!owner.ok) return ownerDenied(owner)!;
+
   try {
-    const userId = await getAuthenticatedUser();
+    const userId = await resolveOwnerDbUserId(owner.user);
     if (!userId) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
@@ -66,22 +66,25 @@ export async function GET(request: NextRequest) {
 
 // POST create a new draft
 export async function POST(request: NextRequest) {
+  const owner = await checkOwner();
+  if (!owner.ok) return ownerDenied(owner)!;
+
   try {
-    const userId = await getAuthenticatedUser();
+    const userId = await resolveOwnerDbUserId(owner.user);
     if (!userId) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { title, content = "{}", type = "free_write", status = "draft" } = (await request.json()) as {
-      title?: string;
-      content?: string;
-      type?: string;
-      status?: string;
-    };
-
-    if (!title) {
-      return NextResponse.json({ error: "Title is required" }, { status: 400 });
+    const body = await request.json().catch(() => null);
+    const parsed = createDraftSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid payload", details: parsed.error.flatten() },
+        { status: 400 }
+      );
     }
+
+    const { title, content, type, status } = parsed.data;
 
     const newDraft = await db
       .insert(workspaceDrafts)
@@ -102,36 +105,27 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// PATCH update an existing draft
+// PATCH update an existing draft (Mutation strictly scoped by id AND userId)
 export async function PATCH(request: NextRequest) {
+  const owner = await checkOwner();
+  if (!owner.ok) return ownerDenied(owner)!;
+
   try {
-    const userId = await getAuthenticatedUser();
+    const userId = await resolveOwnerDbUserId(owner.user);
     if (!userId) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { id, title, content, type, status } = (await request.json()) as {
-      id?: string;
-      title?: string;
-      content?: string;
-      type?: string;
-      status?: string;
-    };
-
-    if (!id) {
-      return NextResponse.json({ error: "Draft ID is required" }, { status: 400 });
+    const body = await request.json().catch(() => null);
+    const parsed = patchDraftSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid payload", details: parsed.error.flatten() },
+        { status: 400 }
+      );
     }
 
-    // Verify ownership
-    const existing = await db
-      .select()
-      .from(workspaceDrafts)
-      .where(and(eq(workspaceDrafts.id, id), eq(workspaceDrafts.userId, userId)))
-      .limit(1);
-
-    if (!existing[0]) {
-      return NextResponse.json({ error: "Draft not found or unauthorized" }, { status: 404 });
-    }
+    const { id, title, content, type, status } = parsed.data;
 
     const updateData: Partial<typeof workspaceDrafts.$inferInsert> = {
       lastSavedAt: new Date(),
@@ -141,11 +135,16 @@ export async function PATCH(request: NextRequest) {
     if (type !== undefined) updateData.type = type;
     if (status !== undefined) updateData.status = status;
 
+    // Mutation is directly scoped to userId and id to guarantee tenant isolation
     const updated = await db
       .update(workspaceDrafts)
       .set(updateData)
-      .where(eq(workspaceDrafts.id, id))
+      .where(and(eq(workspaceDrafts.id, id), eq(workspaceDrafts.userId, userId)))
       .returning();
+
+    if (!updated || updated.length === 0) {
+      return NextResponse.json({ error: "Draft not found or unauthorized" }, { status: 404 });
+    }
 
     return NextResponse.json(updated[0]);
   } catch (error) {
@@ -154,12 +153,15 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-// DELETE a draft
+// DELETE a draft (Mutation strictly scoped by id AND userId)
 export async function DELETE(request: NextRequest) {
+  const owner = await checkOwner();
+  if (!owner.ok) return ownerDenied(owner)!;
+
   try {
-    const userId = await getAuthenticatedUser();
+    const userId = await resolveOwnerDbUserId(owner.user);
     if (!userId) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
@@ -169,18 +171,15 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "Draft ID is required" }, { status: 400 });
     }
 
-    // Verify ownership
-    const existing = await db
-      .select()
-      .from(workspaceDrafts)
+    // Mutation is directly scoped to userId and id to prevent cross-tenant deletion
+    const deleted = await db
+      .delete(workspaceDrafts)
       .where(and(eq(workspaceDrafts.id, id), eq(workspaceDrafts.userId, userId)))
-      .limit(1);
+      .returning({ id: workspaceDrafts.id });
 
-    if (!existing[0]) {
+    if (!deleted || deleted.length === 0) {
       return NextResponse.json({ error: "Draft not found or unauthorized" }, { status: 404 });
     }
-
-    await db.delete(workspaceDrafts).where(eq(workspaceDrafts.id, id));
 
     return NextResponse.json({ success: true, id });
   } catch (error) {

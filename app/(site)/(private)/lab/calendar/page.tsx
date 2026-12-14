@@ -1,40 +1,30 @@
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
 import { db } from "@/lib/db";
-import { scheduledPosts, users } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { scheduledPosts } from "@/db/schema";
 import { redirect } from "next/navigation";
+import { checkOwner, resolveOwnerDbUserId } from "@/lib/auth";
 import CalendarClient from "./CalendarClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function LabCalendarPage() {
-  const cookieStore = await cookies();
-  const supabase = await createClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user || !user.email) {
-    redirect("/login");
+  const owner = await checkOwner();
+  if (!owner.ok) {
+    redirect(owner.status === 401 ? "/login" : "/");
   }
+  const { supabase } = owner;
 
   // 1. Resolve local user.id from our database
-  const dbUser = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.email, user.email))
-    .limit(1);
-
-  const userId = dbUser[0]?.id;
+  const userId = await resolveOwnerDbUserId(owner.user);
   if (!userId) {
     redirect("/login");
   }
 
-  // 2. Fetch active lab entries (diaries, research, ideas)
+  // 2. Fetch active lab entries (diaries, research, ideas) keyed by auth uid
   const { data: entriesData } = await supabase
     .from("lab_entries")
     .select("id, title, type, mood, created_at")
     .is("deleted_at", null)
-    .eq("user_id", userId);
+    .eq("user_id", owner.user.id);
 
   const entries = entriesData ?? [];
 

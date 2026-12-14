@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { withAnthropicRetry } from "@/lib/retry";
+import { checkOwner, ownerDenied } from "@/lib/auth";
 
 // Initialize Anthropic client safely
 const apiKey = process.env.ANTHROPIC_API_KEY || "";
@@ -39,6 +40,10 @@ const generateFallback = (seedContent: string) => {
 };
 
 export async function POST(req: NextRequest) {
+  const owner = await checkOwner();
+  const denied = ownerDenied(owner);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { content } = body;
@@ -108,8 +113,8 @@ Do not include any explanation, intro text, markdown code blocks (e.g. no \`\`\`
 
     // Return fallback if Claude call fails or output is malformed
     return NextResponse.json(generateFallback(content));
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Expand Idea API error:", err);
-    return NextResponse.json({ error: err.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to expand idea" }, { status: 500 });
   }
 }

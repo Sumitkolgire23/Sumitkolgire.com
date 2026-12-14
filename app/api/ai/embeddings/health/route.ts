@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkOwner, ownerDenied } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { contentEmbeddings, siteConfig } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
@@ -6,6 +7,10 @@ import { desc, eq } from "drizzle-orm";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const owner = await checkOwner();
+  const denied = ownerDenied(owner);
+  if (denied) return denied;
+
   try {
     // 1. Get the latest record from contentEmbeddings
     const latestEmbedding = await db

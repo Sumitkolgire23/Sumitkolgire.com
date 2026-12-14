@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
+import { checkOwner, ownerDenied } from "@/lib/auth";
 
 // Initialize Anthropic client safely
 const apiKey = process.env.ANTHROPIC_API_KEY || "";
@@ -21,6 +22,10 @@ function decodeHtmlEntities(str: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  const owner = await checkOwner();
+  const denied = ownerDenied(owner);
+  if (denied) return denied;
+
   try {
     const body = await req.json();
     const { url } = body;
@@ -169,8 +174,8 @@ Return ONLY valid JSON and absolutely nothing else. No markdown wraps, no extra 
 
     // Return fallback if Claude API failed or output was malformed
     return NextResponse.json(generateFallbackResource());
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Resource fill API error:", err);
-    return NextResponse.json({ error: err.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to process resource URL" }, { status: 500 });
   }
 }

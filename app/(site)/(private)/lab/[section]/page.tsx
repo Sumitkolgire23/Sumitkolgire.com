@@ -1,7 +1,6 @@
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import Link from "next/link";
+import { checkOwner } from "@/lib/auth";
 import { createLabEntry, importResearchEntry } from "@/app/(site)/(private)/lab/actions";
 import { ResearchUploadZone } from "@/components/lab/ResearchUploadZone";
 import { IdeasKanbanView } from "@/components/lab/IdeasKanbanView";
@@ -40,8 +39,9 @@ export default async function SectionFeedPage({
   const meta = SECTION_META[section];
   if (!meta) notFound();
 
-  const cookieStore = await cookies();
-  const supabase = await createClient(cookieStore);
+  const owner = await checkOwner();
+  if (!owner.ok) redirect(owner.status === 401 ? "/login" : "/");
+  const { supabase } = owner;
 
   let query = supabase
     .from("lab_entries")

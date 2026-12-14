@@ -1,36 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { db } from "@/lib/db";
-import { workspaceDrafts, draftVersions, users } from "@/db/schema";
+import { workspaceDrafts, draftVersions } from "@/db/schema";
 import { eq, and, desc, asc, inArray } from "drizzle-orm";
-import { createClient } from "@/utils/supabase/server";
+import { checkOwner, ownerDenied, resolveOwnerDbUserId } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-// Helper to authenticate session and fetch local user.id from DB
-async function getAuthenticatedUser() {
-  const cookieStore = await cookies();
-  const supabase = await createClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user || !user.email) return null;
-
-  // Resolve user.id from our database users table using email
-  const dbUser = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.email, user.email))
-    .limit(1);
-
-  return dbUser[0]?.id || null;
-}
-
 // GET all versions for a draft (sorted by newest first)
 export async function GET(request: NextRequest) {
+  const owner = await checkOwner();
+  if (!owner.ok) return ownerDenied(owner)!;
+
   try {
-    const userId = await getAuthenticatedUser();
+    const userId = await resolveOwnerDbUserId(owner.user);
     if (!userId) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
@@ -68,10 +52,13 @@ export async function GET(request: NextRequest) {
 
 // POST append a new version snapshot, enforcing max 5 versions limit
 export async function POST(request: NextRequest) {
+  const owner = await checkOwner();
+  if (!owner.ok) return ownerDenied(owner)!;
+
   try {
-    const userId = await getAuthenticatedUser();
+    const userId = await resolveOwnerDbUserId(owner.user);
     if (!userId) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const { draftId, content } = (await request.json()) as {

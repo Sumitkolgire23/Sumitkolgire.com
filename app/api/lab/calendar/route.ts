@@ -1,36 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { db } from "@/lib/db";
-import { scheduledPosts, users } from "@/db/schema";
+import { scheduledPosts } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { createClient } from "@/utils/supabase/server";
+import { checkOwner, ownerDenied, resolveOwnerDbUserId } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-async function getAuthenticatedUser() {
-  const cookieStore = await cookies();
-  const supabase = await createClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user || !user.email) return null;
-
-  const dbUser = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.email, user.email))
-    .limit(1);
-
-  return dbUser[0]?.id || null;
-}
-
 // PATCH to reschedule a diary/lab entry or a scheduled post
 export async function PATCH(request: NextRequest) {
-  try {
-    const userId = await getAuthenticatedUser();
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized access" }, { status: 401 });
-    }
+  const owner = await checkOwner();
+  if (!owner.ok) return ownerDenied(owner)!;
 
+  try {
     const { id, itemType, newDate } = (await request.json()) as {
       id?: string;
       itemType?: "scheduled" | "entry";
@@ -44,6 +25,10 @@ export async function PATCH(request: NextRequest) {
     const dateVal = new Date(newDate);
 
     if (itemType === "scheduled") {
+      const userId = await resolveOwnerDbUserId(owner.user);
+      if (!userId) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
       const updated = await db
         .update(scheduledPosts)
         .set({ publishAt: dateVal })
@@ -52,15 +37,11 @@ export async function PATCH(request: NextRequest) {
 
       return NextResponse.json(updated[0]);
     } else {
-      // Update created_at inside lab_entries using supabase since it's the main log table
-      const cookieStore = await cookies();
-      const supabase = await createClient(cookieStore);
-
-      const { data, error } = await supabase
+      const { data, error } = await owner.supabase
         .from("lab_entries")
         .update({ created_at: dateVal.toISOString() })
         .eq("id", id)
-        .eq("user_id", userId)
+        .eq("user_id", owner.user.id)
         .select()
         .single();
 

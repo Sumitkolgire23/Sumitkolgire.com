@@ -1,19 +1,43 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { siteConfig } from "@/db/schema";
-import { eq } from "drizzle-orm";
-import { createClient } from "@/utils/supabase/server";
+import { eq, inArray } from "drizzle-orm";
+import { checkOwner, ownerDenied } from "@/lib/auth";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
-// GET public site config settings
+// Allowed public configuration keys safe to expose without authentication
+export const PUBLIC_CONFIG_KEYS = [
+  "currently_building",
+  "hero_status",
+  "maintenance_mode",
+  "site_tagline",
+  "about_headline",
+] as const;
+
+const patchConfigSchema = z.object({
+  key: z.enum(PUBLIC_CONFIG_KEYS),
+  value: z.string().max(500),
+});
+
+// GET public site config settings (publicly accessible only for whitelisted keys, or OWNER for all)
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const key = searchParams.get("key");
+    const owner = await checkOwner();
+    const isOwner = owner.ok;
 
     if (key) {
+      // If not owner, only allow querying whitelisted public keys
+      if (!isOwner && !(PUBLIC_CONFIG_KEYS as readonly string[]).includes(key)) {
+        return NextResponse.json(
+          { error: "Access denied to protected configuration key" },
+          { status: 403 }
+        );
+      }
+
       const record = await db
         .select({ key: siteConfig.key, value: siteConfig.value })
         .from(siteConfig)
@@ -32,10 +56,19 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ key, value: "" });
     }
 
-    // Return all config as an object
-    const allRecords = await db.select().from(siteConfig);
+    // Return public config as an object (or all config if authenticated owner)
+    let records;
+    if (isOwner) {
+      records = await db.select().from(siteConfig);
+    } else {
+      records = await db
+        .select()
+        .from(siteConfig)
+        .where(inArray(siteConfig.key, [...PUBLIC_CONFIG_KEYS]));
+    }
+
     const configMap: Record<string, string> = {};
-    for (const rec of allRecords) {
+    for (const rec of records) {
       configMap[rec.key] = rec.value;
     }
 
@@ -54,34 +87,30 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// PATCH authenticated site config updates
+// PATCH authenticated site config updates (Strict OWNER authorization required)
 export async function PATCH(request: NextRequest) {
+  // 1. Authenticate user & verify OWNER authorization before try/catch
+  const owner = await checkOwner();
+  const denied = ownerDenied(owner);
+  if (denied) return denied;
+
   try {
-    // 1. Authenticate user session
-    const cookieStore = await cookies();
-    const supabase = await createClient(cookieStore);
-    const { data: { user } } = await supabase.auth.getUser();
 
-    if (!user) {
+    // 2. Validate body payload
+    const body = await request.json().catch(() => null);
+    const parsed = patchConfigSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "Unauthorized access" },
-        { status: 401 }
-      );
-    }
-
-    // 2. Read body payload
-    const { key, value } = (await request.json()) as { key?: string; value?: string };
-
-    if (!key || typeof value !== "string") {
-      return NextResponse.json(
-        { error: "Invalid payload: 'key' and 'value' strings are required." },
+        { error: "Invalid payload", details: parsed.error.flatten() },
         { status: 400 }
       );
     }
 
+    const { key, value } = parsed.data;
+
     // 3. Update or Insert
     const existing = await db
-      .select()
+      .select({ key: siteConfig.key })
       .from(siteConfig)
       .where(eq(siteConfig.key, key))
       .limit(1);

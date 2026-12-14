@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/utils/supabase/middleware";
 
 /* All routes requiring an active Supabase session */
-const PROTECTED_PREFIXES = ["/lab"];
+const PROTECTED_PREFIXES = ["/lab", "/ideas"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

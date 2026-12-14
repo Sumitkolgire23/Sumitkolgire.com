@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { withAnthropicRetry } from '@/lib/retry';
+import { checkOwner, ownerDenied } from '@/lib/auth';
 
 const client = new Anthropic();
 const WPM: Record<string, number> = { light: 220, medium: 200, dense: 160 };
 
 export async function POST(request: NextRequest) {
+  const owner = await checkOwner();
+  const denied = ownerDenied(owner);
+  if (denied) return denied;
+
   try {
     const { content, wordCount } = (await request.json()) as {
       content?: string;

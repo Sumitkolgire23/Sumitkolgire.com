@@ -1,22 +1,15 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/utils/supabase/server";
 import { SECTION_TYPE_MAP } from "./constants";
-
-async function getAuthClient() {
-  const cookieStore = await cookies();
-  const supabase = await createClient(cookieStore);
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) throw new Error("Unauthorized");
-  return { supabase, user };
-}
+import { checkOwner } from "@/lib/auth";
 
 /** Create a blank entry and return its ID */
 export async function createLabEntry(section: string): Promise<{ id: string } | { error: string }> {
   try {
-    const { supabase, user } = await getAuthClient();
+    const owner = await checkOwner();
+    if (!owner.ok) return { error: "Unauthorized" };
+    const { supabase, user } = owner;
     const type = SECTION_TYPE_MAP[section] ?? "log";
 
     const { data, error } = await supabase
@@ -31,7 +24,7 @@ export async function createLabEntry(section: string): Promise<{ id: string } | 
     }
     return { id: data.id };
   } catch {
-    return { error: "Unauthorized" };
+    return { error: "Failed to create entry." };
   }
 }
 
@@ -42,7 +35,9 @@ export async function importResearchEntry(payload: {
   type: "pdf" | "arxiv";
 }): Promise<{ id: string } | { error: string }> {
   try {
-    const { supabase, user } = await getAuthClient();
+    const owner = await checkOwner();
+    if (!owner.ok) return { error: "Unauthorized" };
+    const { supabase, user } = owner;
 
     const { data, error } = await supabase
       .from("lab_entries")
@@ -64,7 +59,7 @@ export async function importResearchEntry(payload: {
     revalidatePath("/lab/research");
     return { id: data.id };
   } catch {
-    return { error: "Unauthorized" };
+    return { error: "Failed to import entry." };
   }
 }
 
@@ -74,7 +69,9 @@ export async function saveLabEntry(
   payload: { title?: string; content?: object; tags?: string[]; wordCount?: number }
 ): Promise<{ ok: boolean; error?: string }> {
   try {
-    const { supabase, user } = await getAuthClient();
+    const owner = await checkOwner();
+    if (!owner.ok) return { ok: false, error: "Unauthorized" };
+    const { supabase, user } = owner;
 
     // Build a partial update — only include fields that were explicitly provided.
     // This prevents an autosave from clobbering tags managed by MetadataPanel.
@@ -100,7 +97,7 @@ export async function saveLabEntry(
     revalidatePath("/lab");
     return { ok: true };
   } catch {
-    return { ok: false, error: "Unauthorized" };
+    return { ok: false, error: "Failed to save entry" };
   }
 }
 
@@ -116,7 +113,9 @@ export async function updateLabEntryMeta(
   }
 ): Promise<{ ok: boolean }> {
   try {
-    const { supabase, user } = await getAuthClient();
+    const owner = await checkOwner();
+    if (!owner.ok) return { ok: false };
+    const { supabase, user } = owner;
 
     // Whitelist every field explicitly — never pass raw client payload to update().
     // This prevents mass-assignment (e.g. a client sending { user_id: '...' }).
@@ -173,7 +172,9 @@ export async function updateLabEntryMeta(
 /** Soft-delete */
 export async function deleteLabEntry(id: string): Promise<{ ok: boolean }> {
   try {
-    const { supabase, user } = await getAuthClient();
+    const owner = await checkOwner();
+    if (!owner.ok) return { ok: false };
+    const { supabase, user } = owner;
     await supabase
       .from("lab_entries")
       .update({ deleted_at: new Date().toISOString() })
@@ -199,7 +200,9 @@ export async function promoteIdea(
   currentRipeness: string,
 ): Promise<{ nextRipeness: Ripeness } | { error: string }> {
   try {
-    const { supabase, user } = await getAuthClient();
+    const owner = await checkOwner();
+    if (!owner.ok) return { error: "Unauthorized" };
+    const { supabase, user } = owner;
 
     const currentIdx = RIPENESS_LADDER.indexOf(currentRipeness as Ripeness);
     if (currentIdx === -1 || currentIdx === RIPENESS_LADDER.length - 1) {
@@ -237,15 +240,15 @@ export async function promoteIdea(
     revalidatePath("/lab/ideas");
     return { nextRipeness };
   } catch {
-    return { error: "Unauthorized" };
+    return { error: "Failed to promote idea." };
   }
 }
 
 /** Fetch arXiv metadata server-side to avoid CORS issues */
 export async function fetchArxivMetadata(id: string): Promise<{ title: string; url: string; error?: string }> {
   try {
-    // Only authenticated users can trigger fetches via this action
-    await getAuthClient();
+    const owner = await checkOwner();
+    if (!owner.ok) return { title: "", url: "", error: "Unauthorized" };
 
     const res = await fetch(`https://export.arxiv.org/abs/${id}`);
     if (!res.ok) throw new Error(`arXiv responded with ${res.status}`);
@@ -280,7 +283,9 @@ function decodeHtmlEntities(str: string): string {
 /** Batch import resource/reading references from comma-separated URLs */
 export async function importBatchReferences(urlsString: string): Promise<{ count: number; error?: string }> {
   try {
-    const { supabase, user } = await getAuthClient();
+    const owner = await checkOwner();
+    if (!owner.ok) return { count: 0, error: "Unauthorized" };
+    const { supabase, user } = owner;
 
     const urls = urlsString
       .split(",")
@@ -370,8 +375,8 @@ export async function importBatchReferences(urlsString: string): Promise<{ count
 
     revalidatePath("/lab");
     return { count: successCount };
-  } catch (err: any) {
-    return { count: 0, error: err.message || "Unauthorized" };
+  } catch {
+    return { count: 0, error: "Failed to import references." };
   }
 }
 

@@ -1,6 +1,6 @@
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { checkOwner } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { siteConfig, contentEmbeddings } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
@@ -23,18 +23,11 @@ const PROMPTS = [
 ];
 
 export default async function LabDashboard() {
-  const cookieStore = await cookies();
-  const supabase = await createClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
-
-  // Redirect to login if unauthenticated
-  if (!user) {
-    return (
-      <div style={{ padding: "4rem", textAlign: "center", fontFamily: "var(--mono)", color: "var(--text3)" }}>
-        Loading administrative workspace...
-      </div>
-    );
+  const owner = await checkOwner();
+  if (!owner.ok) {
+    redirect(owner.status === 401 ? "/login" : "/");
   }
+  const { supabase } = owner;
 
   // ── 1. Fetch Core Data ──────────────────────────────────────────────────────
   // Fetch diary entries

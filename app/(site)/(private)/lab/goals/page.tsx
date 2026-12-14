@@ -1,30 +1,20 @@
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
 import { db } from "@/lib/db";
-import { goals, users } from "@/db/schema";
+import { goals } from "@/db/schema";
 import { eq, desc, asc } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { checkOwner, resolveOwnerDbUserId } from "@/lib/auth";
 import GoalsClient from "./GoalsClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function LabGoalsPage() {
-  const cookieStore = await cookies();
-  const supabase = await createClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user || !user.email) {
-    redirect("/login");
+  const owner = await checkOwner();
+  if (!owner.ok) {
+    redirect(owner.status === 401 ? "/login" : "/");
   }
 
   // 1. Resolve local user.id from our database
-  const dbUser = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.email, user.email))
-    .limit(1);
-
-  const userId = dbUser[0]?.id;
+  const userId = await resolveOwnerDbUserId(owner.user);
   if (!userId) {
     redirect("/login");
   }

@@ -40,7 +40,7 @@ export async function loginAction(
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 
-  if (error) return { error: error.message };
+  if (error) return { error: "Invalid email or password." };
 
   redirect("/lab");
 }
