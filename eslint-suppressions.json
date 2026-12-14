@@ -67,16 +67,6 @@
       "count": 1
     }
   },
-  "app/api/ai/ask/route.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 9
-    }
-  },
-  "app/api/ai/feedback/route.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "app/api/github/commits/route.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -87,19 +77,9 @@
       "count": 2
     }
   },
-  "app/api/graph/similarity/route.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    }
-  },
   "app/api/publish/route.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    }
-  },
-  "app/api/search/semantic/route.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 8
     }
   },
   "app/error.tsx": {

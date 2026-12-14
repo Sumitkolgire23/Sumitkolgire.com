@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { checkOwner, ownerDenied } from "@/lib/auth";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import {
   assertSafeUrl,
   extractHtmlMetadata,
   safeFetchHtml,
   UnsafeUrlError,
 } from "@/lib/safe-fetch";
+
+const ResourceFillSchema = z.object({
+  url: z.string().trim().min(1).max(2000),
+});
 
 export const runtime = "nodejs";
 
@@ -18,14 +24,21 @@ export async function POST(req: NextRequest) {
   const owner = await checkOwner();
   const denied = ownerDenied(owner);
   if (denied) return denied;
+  if (!owner.ok) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const rl = await checkRateLimit("ai-owner", `owner:${owner.user.id}`, {
+    max: 60,
+    windowSec: 3600,
+  });
+  if (!rl.success) return rateLimitResponse(rl.reset);
 
   try {
-    const body = await req.json();
-    const { url } = body;
-
-    if (typeof url !== "string" || !url || url.length > 2000) {
+    const rawBody: unknown = await req.json();
+    const parsed = ResourceFillSchema.safeParse(rawBody);
+    if (!parsed.success) {
       return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
     }
+    const { url } = parsed.data;
 
     let parsedUrl: URL;
     try {

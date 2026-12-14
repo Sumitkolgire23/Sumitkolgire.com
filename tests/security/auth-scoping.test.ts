@@ -81,16 +81,13 @@ vi.mock("@/lib/db", () => ({
   db: mockDbChain,
 }));
 
-vi.mock("@/lib/rate-limit", () => ({
-  rateLimits: {
-    ai: () => null,
-    reactions: () => null,
-    login: () => null,
-    subscribe: () => null,
-    views: () => null,
-  },
-  checkRateLimit: vi.fn().mockResolvedValue({ success: true, remaining: 10, reset: Date.now() + 60000 }),
-}));
+vi.mock("@/lib/rate-limit", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/rate-limit")>("@/lib/rate-limit");
+  return {
+    ...actual,
+    checkRateLimit: vi.fn().mockResolvedValue({ success: true, remaining: 10, reset: Date.now() + 60000 }),
+  };
+});
 
 vi.mock("@/lib/velite", () => ({
   getAllTags: () => ["ai", "systems", "philosophy"],

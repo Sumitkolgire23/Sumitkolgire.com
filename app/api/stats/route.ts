@@ -1,28 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { _getPublicDiaryWordCount, _getDiaryStreak } from "@/lib/public-data";
 import { getProjects } from "@/lib/velite";
-import { checkRateLimit, statsLimiter } from "@/lib/ratelimit";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { getClientIP, hashIP } from "@/lib/hash";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
-    // GDPR-compliant IP hashing handled internally by Upstash
-    const ip = request.headers.get("x-forwarded-for")?.split(",")[0] || "127.0.0.1";
-    const limitResult = await checkRateLimit(ip, statsLimiter);
+    const ipHash = hashIP(getClientIP(request.headers));
+    const limitResult = await checkRateLimit("stats", `ip:${ipHash}`, {
+      max: 100,
+      windowSec: 60,
+    });
 
     if (!limitResult.success) {
-      return NextResponse.json(
-        { error: "Rate limit exceeded. Try again shortly." },
-        {
-          status: 429,
-          headers: {
-            "Retry-After": limitResult.reset
-              ? String(Math.ceil((limitResult.reset - Date.now()) / 1000))
-              : "60",
-          },
-        }
-      );
+      return rateLimitResponse(limitResult.reset);
     }
 
     const [wordCount, streak] = await Promise.all([

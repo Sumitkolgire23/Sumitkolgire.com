@@ -1,10 +1,48 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { pipeline } from "@huggingface/transformers";
 import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 import { withAnthropicRetry } from "@/lib/retry";
+import { getClientIP, hashIP } from "@/lib/hash";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import fs from "fs";
 import path from "path";
+
+const AskSchema = z.object({
+  message: z.string().trim().min(1, "Missing message").max(1000, "Message too long"),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().max(2000),
+      })
+    )
+    .max(10)
+    .optional()
+    .default([]),
+});
+
+interface EmbeddingMatch {
+  content_id?: string;
+  content_type?: string;
+  chunk_index?: number;
+  chunk_content?: string;
+  similarity: number;
+}
+
+interface LocalEmbeddingNode {
+  content_id: string;
+  content_type: string;
+  chunk_index: number;
+  chunk_content: string;
+  embedding: number[];
+}
+
+type ExtractorFn = (
+  text: string,
+  opts: { pooling: "mean"; normalize: boolean }
+) => Promise<{ data: ArrayLike<number> }>;
 
 // Initialize Anthropic SDK
 const anthropic = new Anthropic({
@@ -14,14 +52,17 @@ const anthropic = new Anthropic({
 // Initialize Supabase Client
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-const supabase = (supabaseUrl && supabaseAnonKey) ? createClient(supabaseUrl, supabaseAnonKey) : null;
+const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
 // Global model cache to prevent reloading on every API call (cold-start optimization)
-let pipelineCache: any = null;
+let pipelineCache: ExtractorFn | null = null;
 
-async function getExtractor() {
+async function getExtractor(): Promise<ExtractorFn> {
   if (!pipelineCache) {
-    pipelineCache = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2");
+    pipelineCache = (await pipeline(
+      "feature-extraction",
+      "Xenova/all-MiniLM-L6-v2"
+    )) as unknown as ExtractorFn;
   }
   return pipelineCache;
 }
@@ -36,12 +77,17 @@ function cosineSimilarity(a: number[], b: number[]): number {
     normA += a[i] * a[i];
     normB += b[i] * b[i];
   }
+  if (normA === 0 || normB === 0) return 0;
   return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
 // Hybrid matcher (Supabase RPC -> local embeddings.json fallback)
-async function matchEmbeddings(queryEmbedding: number[], matchThreshold = 0.15, matchCount = 6) {
-  let results: any[] = [];
+async function matchEmbeddings(
+  queryEmbedding: number[],
+  matchThreshold = 0.15,
+  matchCount = 6
+): Promise<EmbeddingMatch[]> {
+  let results: EmbeddingMatch[] = [];
   if (supabase) {
     try {
       const { data, error } = await supabase.rpc("match_embeddings", {
@@ -49,8 +95,8 @@ async function matchEmbeddings(queryEmbedding: number[], matchThreshold = 0.15, 
         match_threshold: matchThreshold,
         match_count: matchCount,
       });
-      if (!error && data && data.length > 0) {
-        results = data;
+      if (!error && Array.isArray(data) && data.length > 0) {
+        results = data as EmbeddingMatch[];
       }
     } catch (e) {
       console.log("Supabase RPC failed, using offline fallback:", e);
@@ -63,9 +109,9 @@ async function matchEmbeddings(queryEmbedding: number[], matchThreshold = 0.15, 
       const jsonPath = path.join(process.cwd(), "public", "embeddings.json");
       if (fs.existsSync(jsonPath)) {
         const fileContent = fs.readFileSync(jsonPath, "utf-8");
-        const embeddings = JSON.parse(fileContent);
-        
-        const scored = embeddings.map((node: any) => {
+        const embeddings = JSON.parse(fileContent) as LocalEmbeddingNode[];
+
+        const scored: EmbeddingMatch[] = embeddings.map((node) => {
           const similarity = cosineSimilarity(queryEmbedding, node.embedding);
           return {
             content_id: node.content_id,
@@ -76,15 +122,12 @@ async function matchEmbeddings(queryEmbedding: number[], matchThreshold = 0.15, 
           };
         });
 
-        // Filter by threshold
-        results = scored.filter((item: any) => item.similarity >= matchThreshold);
-        
-        // If nothing matches threshold, take the absolute top 3 matches
+        results = scored.filter((item) => item.similarity >= matchThreshold);
         if (results.length === 0) {
           results = scored;
         }
-        
-        results.sort((a: any, b: any) => b.similarity - a.similarity);
+
+        results.sort((a, b) => b.similarity - a.similarity);
         results = results.slice(0, matchCount);
       }
     } catch (err) {
@@ -96,21 +139,37 @@ async function matchEmbeddings(queryEmbedding: number[], matchThreshold = 0.15, 
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { message, history } = body;
-
-    if (!message) {
-      return new Response("Missing message in request body", { status: 400 });
+    const ipHash = hashIP(getClientIP(req.headers));
+    const rl = await checkRateLimit("ai-ask", `ip:${ipHash}`, {
+      max: 10,
+      windowSec: 3600,
+    });
+    if (!rl.success) {
+      return rateLimitResponse(rl.reset);
     }
 
+    let rawBody: unknown;
+    try {
+      rawBody = await req.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+
+    const parsed = AskSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+    }
+
+    const { message, history } = parsed.data;
+
     if (!process.env.ANTHROPIC_API_KEY) {
-      return new Response("ANTHROPIC_API_KEY is not set on the server", { status: 500 });
+      return NextResponse.json({ error: "Service unavailable" }, { status: 500 });
     }
 
     // 1. Embed query using local transformers
     const extractor = await getExtractor();
     const output = await extractor(message, { pooling: "mean", normalize: true });
-    const queryEmbedding = Array.from(output.data) as number[];
+    const queryEmbedding = Array.from(output.data);
 
     // 2. Query matches
     const matches = await matchEmbeddings(queryEmbedding);
@@ -119,7 +178,7 @@ export async function POST(req: NextRequest) {
     let contextText = "";
     if (matches.length > 0) {
       contextText = matches
-        .map((m: any, idx: number) => {
+        .map((m, idx) => {
           const contentId = m.content_id || "";
           return `[Source ${idx + 1}] (Slug: ${contentId}, Type: ${m.content_type || "unknown"}):\n${m.chunk_content || ""}\n`;
         })
@@ -155,11 +214,11 @@ Instructions:
 Let's begin. Speak in the first person as Nirvana.`;
 
     // 5. Format message history for Anthropic
-    const formattedMessages = (history || []).map((h: any) => ({
-      role: h.role === "assistant" ? "assistant" as const : "user" as const,
+    const formattedMessages = history.map((h) => ({
+      role: h.role,
       content: h.content,
     }));
-    
+
     // Add current user prompt
     formattedMessages.push({
       role: "user" as const,
@@ -198,11 +257,11 @@ Let's begin. Speak in the first person as Nirvana.`;
       headers: {
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache",
-        "Connection": "keep-alive",
+        Connection: "keep-alive",
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Ask Nirvana API Error:", error);
-    return new Response(error.message || "Internal Server Error", { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
