@@ -2,13 +2,21 @@ name: Scheduled Publish
 
 on:
   schedule:
-    - cron: '0 * * * *' # Run every hour
+    - cron: "0 * * * *" # Run every hour
   workflow_dispatch: # Enable manual triggering
+
+permissions:
+  contents: read
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Publish API
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -X POST "https://sumitkolgire.com/api/publish" -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
+          set -euo pipefail
+          [ -n "$CRON_SECRET" ] || { echo "::error::CRON_SECRET secret missing"; exit 1; }
+          curl -fsSL -X POST "https://sumitkolgire.com/api/publish" \
+            -H "Authorization: Bearer ${CRON_SECRET}"
