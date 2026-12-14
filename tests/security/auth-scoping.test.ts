@@ -104,6 +104,17 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
+vi.mock("@/lib/safe-fetch", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/safe-fetch")>("@/lib/safe-fetch");
+  return {
+    ...actual,
+    safeFetchHtml: vi.fn().mockResolvedValue({
+      finalUrl: "https://example.com",
+      html: "<title>Example</title>",
+    }),
+  };
+});
+
 import { PUBLIC_CONFIG_KEYS } from "@/app/api/site/config/route";
 import { POST as assistPost } from "@/app/api/ai/assist/route";
 import { POST as autotagPost } from "@/app/api/ai/autotag/route";

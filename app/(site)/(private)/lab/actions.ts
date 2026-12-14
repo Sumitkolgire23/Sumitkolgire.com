@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { SECTION_TYPE_MAP } from "./constants";
 import { checkOwner } from "@/lib/auth";
+import { assertSafeUrl, extractHtmlMetadata, safeFetchHtml } from "@/lib/safe-fetch";
 
 /** Create a blank entry and return its ID */
 export async function createLabEntry(section: string): Promise<{ id: string } | { error: string }> {
@@ -250,34 +251,27 @@ export async function fetchArxivMetadata(id: string): Promise<{ title: string; u
     const owner = await checkOwner();
     if (!owner.ok) return { title: "", url: "", error: "Unauthorized" };
 
-    const res = await fetch(`https://export.arxiv.org/abs/${id}`);
+    const cleanId = id.trim();
+    const arxivRegex = /^(\d{4}\.\d{4,5}(v\d+)?|[a-z-]+(\.[a-z]{2})?\/\d{7})$/i;
+    if (!arxivRegex.test(cleanId)) {
+      return { title: "", url: "", error: "Invalid arXiv ID format." };
+    }
+
+    const res = await fetch(`https://export.arxiv.org/abs/${encodeURIComponent(cleanId)}`, {
+      signal: AbortSignal.timeout(6000),
+    });
     if (!res.ok) throw new Error(`arXiv responded with ${res.status}`);
     const html = await res.text();
     
     // Extract title
     const titleMatch = html.match(/<h1 class="title[^"]*">\s*<span[^>]*>[^<]*<\/span>\s*([\s\S]*?)<\/h1>/i);
-    const title = titleMatch ? titleMatch[1].trim() : `arXiv:${id}`;
+    const title = titleMatch ? titleMatch[1].trim() : `arXiv:${cleanId}`;
 
-    return { title, url: `https://arxiv.org/abs/${id}` };
+    return { title, url: `https://arxiv.org/abs/${encodeURIComponent(cleanId)}` };
   } catch (error) {
     console.error("[fetchArxivMetadata]", error);
     return { title: "", url: "", error: "Could not fetch arXiv metadata. Check the ID." };
   }
-}
-
-function decodeHtmlEntities(str: string): string {
-  return str
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&mdash;/g, "—")
-    .replace(/&ndash;/g, "–")
-    .replace(/&lsquo;/g, "‘")
-    .replace(/&rsquo;/g, "’")
-    .replace(/&ldquo;/g, "“")
-    .replace(/&rdquo;/g, "”");
 }
 
 /** Batch import resource/reading references from comma-separated URLs */
@@ -292,12 +286,13 @@ export async function importBatchReferences(urlsString: string): Promise<{ count
       .map((url) => url.trim())
       .filter((url) => {
         try {
-          new URL(url);
+          assertSafeUrl(url);
           return true;
         } catch {
           return false;
         }
-      });
+      })
+      .slice(0, 20);
 
     if (urls.length === 0) {
       return { count: 0, error: "No valid URLs provided." };
@@ -310,32 +305,14 @@ export async function importBatchReferences(urlsString: string): Promise<{ count
       let description = "";
 
       try {
-        const parsedUrl = new URL(url);
+        const parsedUrl = assertSafeUrl(url);
         const domainName = parsedUrl.hostname.replace("www.", "");
-        
-        const response = await fetch(url, {
-          headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-          },
-          signal: AbortSignal.timeout(5000),
-        });
 
-        if (response.ok) {
-          const html = await response.text();
-          const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-          if (titleMatch) {
-            title = decodeHtmlEntities(titleMatch[1].trim());
-          }
-
-          const descMatch = 
-            html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([\s\S]*?)["']/i) ||
-            html.match(/<meta[^>]+content=["']([\s\S]*?)["'][^>]+name=["']description["']/i) ||
-            html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([\s\S]*?)["']/i) ||
-            html.match(/<meta[^>]+content=["']([\s\S]*?)["'][^>]+property=["']og:description["']/i);
-          if (descMatch) {
-            description = decodeHtmlEntities(descMatch[1].trim());
-          }
+        const fetched = await safeFetchHtml(parsedUrl.toString());
+        if (fetched) {
+          const meta = extractHtmlMetadata(fetched.html);
+          title = meta.title;
+          description = meta.description;
         }
 
         if (!title) {
@@ -344,7 +321,7 @@ export async function importBatchReferences(urlsString: string): Promise<{ count
           title = lastSegment.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
         }
       } catch (e) {
-        console.warn(`Scraping failed for ${url}`, e);
+        console.warn("[importBatchReferences] Scraping failed", e);
         try {
           title = new URL(url).hostname.replace("www.", "");
         } catch {
