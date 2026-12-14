@@ -37,15 +37,22 @@ export default async function LabGoalsPage() {
     .orderBy(asc(goals.isCompleted), desc(goals.createdAt));
 
   // Clean dates to prevent client hydration warnings
-  const serializedGoals = userGoals.map((g) => ({
-    ...g,
-    targetDate: g.targetDate ? g.targetDate.toISOString() : null,
-    createdAt: g.createdAt.toISOString(),
-  }));
+  const serializedGoals = userGoals.map((g) => {
+    const linkedType: "articles" | "projects" | "diary" | null =
+      g.linkedType === "articles" || g.linkedType === "projects" || g.linkedType === "diary"
+        ? g.linkedType
+        : null;
+    return {
+      ...g,
+      linkedType,
+      targetDate: g.targetDate ? g.targetDate.toISOString() : null,
+      createdAt: g.createdAt.toISOString(),
+    };
+  });
 
   return (
     <div style={{ width: "100%", background: "var(--bg)", minHeight: "calc(100vh - 64px)" }}>
-      <GoalsClient initialGoals={serializedGoals as any} />
+      <GoalsClient initialGoals={serializedGoals} />
     </div>
   );
 }

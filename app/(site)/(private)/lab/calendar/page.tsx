@@ -44,7 +44,15 @@ export default async function LabCalendarPage() {
     .from(scheduledPosts);
 
   // 4. Combine and serialize items to prevent Next.js hydration mismatch
-  const items: any[] = [];
+  const items: Array<{
+    id: string;
+    title: string;
+    date: string;
+    itemType: "scheduled" | "entry";
+    type: string;
+    mood?: string | null;
+    status?: string;
+  }> = [];
 
   entries.forEach((e) => {
     items.push({

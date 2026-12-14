@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { siteConfig, contentEmbeddings } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { calculateStreak, computeHeatmap } from "../utils";
-import { Activity, BookOpen, Calendar, Cpu, Lightbulb, PenTool, RefreshCw } from "lucide-react";
+import { Activity, BookOpen, Calendar, Cpu, Lightbulb, PenTool } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -292,10 +292,10 @@ export default async function LabDashboard() {
         <div style={{ background: "var(--bg2)", border: "1px solid var(--border)", padding: "24px", borderRadius: "2px", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
           <div>
             <span style={{ fontFamily: "var(--mono)", fontSize: "9px", color: "var(--text4)", letterSpacing: "0.12em", textTransform: "uppercase", display: "block", marginBottom: "12px" }}>
-              🧠 Today's Stoic Prompt
+              🧠 Today&apos;s Stoic Prompt
             </span>
             <p style={{ fontFamily: "var(--serif)", fontStyle: "italic", fontSize: "12px", color: "var(--text2)", lineHeight: 1.6, margin: 0 }}>
-              "{stoicPrompt}"
+              &ldquo;{stoicPrompt}&rdquo;
             </p>
           </div>
           

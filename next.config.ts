@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import createBundleAnalyzer from "@next/bundle-analyzer";
 
 const nextConfig: NextConfig = {
   experimental: {
@@ -27,8 +28,8 @@ const nextConfig: NextConfig = {
       "default-src 'self'",
       // No unsafe-eval on public/lab pages — protects against XSS
       "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "font-src 'self' https://fonts.gstatic.com",
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self'",
       "img-src 'self' data: blob: https://res.cloudinary.com",
       "media-src 'self' https://res.cloudinary.com",
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
@@ -40,8 +41,8 @@ const nextConfig: NextConfig = {
     const studioCSP = [
       "default-src 'self'",
       "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "font-src 'self' data: https://fonts.gstatic.com",
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self' data:",
       "img-src 'self' data: blob: https://cdn.sanity.io https://res.cloudinary.com",
       "media-src 'self' https://res.cloudinary.com",
       "connect-src 'self' https://*.sanity.io https://*.supabase.co wss://*.supabase.co",
@@ -78,7 +79,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-const withBundleAnalyzer = require("@next/bundle-analyzer")({
+const withBundleAnalyzer = createBundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
 });
 

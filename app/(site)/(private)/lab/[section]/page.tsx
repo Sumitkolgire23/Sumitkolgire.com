@@ -4,19 +4,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createLabEntry, importResearchEntry } from "@/app/(site)/(private)/lab/actions";
 import { ResearchUploadZone } from "@/components/lab/ResearchUploadZone";
-import { PromoteButton } from "@/components/lab/PromoteButton";
 import { IdeasKanbanView } from "@/components/lab/IdeasKanbanView";
 import { DiaryCalendarView } from "@/components/lab/DiaryCalendarView";
 import { BatchResourceImporter } from "@/components/lab/BatchResourceImporter";
-
-/* Type maps */
-const TYPE_CLASS: Record<string, string> = {
-  log: "t-log", reflection: "t-reflection", experiment: "t-experiment",
-  breakthrough: "t-breakthrough", research: "t-research", idea: "t-idea", reference: "t-reference",
-};
-const MOOD_COLOR: Record<string, string> = {
-  stillness: "var(--sky)", chaos: "var(--seal)", breakthrough: "var(--gold)", reflection: "var(--moss)",
-};
 
 /* Section metadata */
 const SECTION_META: Record<string, {
@@ -29,8 +19,6 @@ const SECTION_META: Record<string, {
   published: { label: "Published",    type: "",          filters: ["All","Article","Note","Thread"], emptyText: "Nothing published yet.", isPublished: true },
 };
 
-function fmtDay(d: string)   { return new Date(d).toLocaleDateString("en-US", { day: "numeric" }); }
-function fmtMon(d: string)   { return new Date(d).toLocaleDateString("en-US", { month: "short" }).toUpperCase(); }
 function fmtFull(d: string)  { return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); }
 
 async function handleNew(section: string) {
@@ -163,12 +151,16 @@ export default async function SectionFeedPage({
   if (section === "ideas") {
     return (
       <div className="lab-main">
-        <IdeasKanbanView 
-          entries={entries as any} 
-          section={section} 
-          ripenessParam={ripeness} 
-          newAction={newAction} 
-          emptyText={meta.emptyText} 
+        <IdeasKanbanView
+          entries={entries.map((e) => ({
+            ...e,
+            title: e.title ?? "",
+            tags: (e.tags as string[] | null) ?? null,
+          }))}
+          section={section}
+          ripenessParam={ripeness}
+          newAction={newAction}
+          emptyText={meta.emptyText}
         />
       </div>
     );
@@ -323,7 +315,12 @@ export default async function SectionFeedPage({
   return (
     <div className="lab-main">
       <DiaryCalendarView
-        entries={entries as any}
+        entries={entries.map((e) => ({
+          ...e,
+          title: e.title ?? "",
+          content: typeof e.content === "string" ? e.content : JSON.stringify(e.content ?? ""),
+          tags: (e.tags as string[] | null) ?? null,
+        }))}
         section={section}
         newAction={newAction}
         emptyText={meta.emptyText}

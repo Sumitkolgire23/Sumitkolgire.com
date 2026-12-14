@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Instrument_Serif, Geist_Mono, Geist } from "next/font/google";
+import { GeistSans, GeistMono, instrumentSerif } from "@/lib/fonts";
 import "@/app/globals.css";
 import { SiteNavbar } from "@/components/layout/SiteNavbar";
 import { SiteFooter } from "@/components/layout/SiteFooter";
@@ -9,29 +9,7 @@ import { PixelBlast } from "@/components/effects/PixelBlast";
 import { ServiceWorkerRegister } from "@/components/utils/ServiceWorkerRegister";
 
 // ── FONTS ─────────────────────────────────────────────────
-// Self-hosted via next/font — zero FOUT, zero CLS
-
-const instrumentSerif = Instrument_Serif({
-  weight: ["400"],
-  style: ["normal", "italic"],
-  subsets: ["latin"],
-  variable: "--font-libre", // reuse existing var so prose-wabi still works
-  display: "swap",
-});
-
-const geistMono = Geist_Mono({
-  weight: ["300", "400", "500"],
-  subsets: ["latin"],
-  variable: "--font-dm-mono", // reuse existing var
-  display: "swap",
-});
-
-const geist = Geist({
-  weight: ["300", "400", "500", "600"],
-  subsets: ["latin"],
-  variable: "--font-inter", // reuse existing var
-  display: "swap",
-});
+// Self-hosted via next/font/local & geist — zero FOUT, zero network dependency
 
 // ── METADATA ──────────────────────────────────────────────
 export const metadata: Metadata = {
@@ -85,7 +63,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${instrumentSerif.variable} ${geistMono.variable} ${geist.variable}`}
+      className={`${instrumentSerif.variable} ${GeistMono.variable} ${GeistSans.variable}`}
     >
       <body className="antialiased" style={{ position: "relative" }}>
         <ServiceWorkerRegister />
