@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { withAnthropicRetry } from "@/lib/retry";
 import { checkOwner, ownerDenied } from "@/lib/auth";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { serverError } from "@/lib/http";
 
 const client = new Anthropic();
 const WPM: Record<string, number> = { light: 220, medium: 200, dense: 160 };
@@ -78,7 +79,6 @@ Respond with one word only:`,
 
     return NextResponse.json({ density, minutes, label, wpm: WPM[density] });
   } catch (err) {
-    console.error("[reading-time]", err);
-    return NextResponse.json({ error: "Failed to classify" }, { status: 500 });
+    return serverError(err, "ai/reading-time");
   }
 }

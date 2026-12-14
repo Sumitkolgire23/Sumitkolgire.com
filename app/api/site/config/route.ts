@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { siteConfig } from "@/db/schema";
 import { eq, inArray } from "drizzle-orm";
 import { checkOwner, ownerDenied } from "@/lib/auth";
+import { serverError } from "@/lib/http";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -79,11 +80,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(configMap);
   } catch (error) {
-    console.error("[Config GET Error]", error);
-    return NextResponse.json(
-      { error: "Failed to fetch site configuration" },
-      { status: 500 }
-    );
+    return serverError(error, "site/config:GET");
   }
 }
 
@@ -101,7 +98,7 @@ export async function PATCH(request: NextRequest) {
     const parsed = patchConfigSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid payload", details: parsed.error.flatten() },
+        { error: "Invalid payload", issues: parsed.error.flatten() },
         { status: 400 }
       );
     }
@@ -126,10 +123,6 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ success: true, key, value });
   } catch (error) {
-    console.error("[Config PATCH Error]", error);
-    return NextResponse.json(
-      { error: "Failed to update site configuration" },
-      { status: 500 }
-    );
+    return serverError(error, "site/config:PATCH");
   }
 }

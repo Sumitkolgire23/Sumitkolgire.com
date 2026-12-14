@@ -62,11 +62,6 @@
       "count": 1
     }
   },
-  "app/api/admin/migrate/route.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "app/api/github/commits/route.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -75,11 +70,6 @@
   "app/api/graph/route.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
-    }
-  },
-  "app/api/publish/route.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
     }
   },
   "app/error.tsx": {

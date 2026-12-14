@@ -3,6 +3,7 @@ import { z } from "zod";
 import { generateDiarySummary } from "@/lib/ai-helper";
 import { checkOwner, ownerDenied } from "@/lib/auth";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { serverError } from "@/lib/http";
 
 const DiarySummarySchema = z.object({
   content: z.string().trim().min(1).max(20000),
@@ -30,7 +31,6 @@ export async function POST(req: NextRequest) {
     const summary = await generateDiarySummary(parsed.data.content);
     return NextResponse.json({ summary });
   } catch (err: unknown) {
-    console.error("Diary summary API error:", err);
-    return NextResponse.json({ error: "Failed to generate diary summary" }, { status: 500 });
+    return serverError(err, "ai/diary-summary");
   }
 }

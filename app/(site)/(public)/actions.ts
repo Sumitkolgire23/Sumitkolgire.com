@@ -1,12 +1,26 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
+import { z } from "zod";
 import { createClient } from "@/utils/supabase/server";
 import { getClientIP, hashIP } from "@/lib/hash";
 import { checkRateLimit } from "@/lib/rate-limit";
 
+const ReactionInput = z.object({
+  postSlug: z
+    .string()
+    .regex(/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/)
+    .max(120),
+  type: z.enum(["like", "idea", "fire"]),
+});
+
 export async function addReaction(postSlug: string, type: "like" | "idea" | "fire") {
   try {
+    const parsed = ReactionInput.safeParse({ postSlug, type });
+    if (!parsed.success) {
+      return { success: false };
+    }
+
     const reqHeaders = await headers();
     const ipHash = hashIP(getClientIP(reqHeaders));
 
@@ -23,8 +37,8 @@ export async function addReaction(postSlug: string, type: "like" | "idea" | "fir
     const supabase = await createClient(cookieStore);
 
     const { error } = await supabase.from("reactions").insert({
-      post_slug: postSlug,
-      type,
+      post_slug: parsed.data.postSlug,
+      type: parsed.data.type,
       ip_hash: ipHash,
     });
 

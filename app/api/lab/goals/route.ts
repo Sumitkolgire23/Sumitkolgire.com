@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { goals } from "@/db/schema";
 import { eq, and, desc, asc } from "drizzle-orm";
 import { checkOwner, ownerDenied, resolveOwnerDbUserId } from "@/lib/auth";
+import { serverError } from "@/lib/http";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -40,8 +41,7 @@ export async function GET() {
 
     return NextResponse.json(allGoals);
   } catch (error) {
-    console.error("[Goals GET Error]", error);
-    return NextResponse.json({ error: "Database error fetching goals" }, { status: 500 });
+    return serverError(error, "lab/goals:GET");
   }
 }
 
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
     const parsed = createGoalSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid payload", details: parsed.error.flatten() },
+        { error: "Invalid payload", issues: parsed.error.flatten() },
         { status: 400 }
       );
     }
@@ -80,8 +80,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(newGoal[0], { status: 201 });
   } catch (error) {
-    console.error("[Goals POST Error]", error);
-    return NextResponse.json({ error: "Database error creating goal" }, { status: 500 });
+    return serverError(error, "lab/goals:POST");
   }
 }
 
@@ -100,7 +99,7 @@ export async function PATCH(request: NextRequest) {
     const parsed = patchGoalSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid payload", details: parsed.error.flatten() },
+        { error: "Invalid payload", issues: parsed.error.flatten() },
         { status: 400 }
       );
     }
@@ -126,8 +125,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json(updated[0]);
   } catch (error) {
-    console.error("[Goals PATCH Error]", error);
-    return NextResponse.json({ error: "Database error updating goal" }, { status: 500 });
+    return serverError(error, "lab/goals:PATCH");
   }
 }
 
@@ -161,7 +159,6 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true, id });
   } catch (error) {
-    console.error("[Goals DELETE Error]", error);
-    return NextResponse.json({ error: "Database error deleting goal" }, { status: 500 });
+    return serverError(error, "lab/goals:DELETE");
   }
 }

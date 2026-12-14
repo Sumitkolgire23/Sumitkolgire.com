@@ -92,7 +92,7 @@ export async function saveLabEntry(
 
     if (error) {
       console.error("[saveLabEntry]", error.message);
-      return { ok: false, error: error.message };
+      return { ok: false, error: "Failed to save entry." };
     }
 
     revalidatePath("/lab");

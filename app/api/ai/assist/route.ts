@@ -3,6 +3,7 @@ import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { checkOwner, ownerDenied } from "@/lib/auth";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { serverError } from "@/lib/http";
 
 const AssistSchema = z
   .object({
@@ -76,7 +77,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ suggestion: fallbackResponse });
     }
   } catch (err: unknown) {
-    console.error("Assist API error:", err);
-    return NextResponse.json({ error: "Failed to generate suggestions" }, { status: 500 });
+    return serverError(err, "ai/assist");
   }
 }

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { scheduledPosts } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { checkOwner, ownerDenied, resolveOwnerDbUserId } from "@/lib/auth";
+import { serverError } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
@@ -47,13 +48,12 @@ export async function PATCH(request: NextRequest) {
 
       if (error) {
         console.error("[Calendar API Supabase Error]", error.message);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return serverError(error, "lab/calendar");
       }
 
       return NextResponse.json(data);
     }
   } catch (error) {
-    console.error("[Calendar Reschedule Error]", error);
-    return NextResponse.json({ error: "Database error rescheduling item" }, { status: 500 });
+    return serverError(error, "lab/calendar");
   }
 }

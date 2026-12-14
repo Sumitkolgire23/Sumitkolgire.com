@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { auditLog } from "@/db/schema";
 import { hashIP, getClientIP } from "@/lib/hash";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { serverError } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("[Feedback API Error]", err);
-    return NextResponse.json({ error: "Failed to log feedback" }, { status: 500 });
+    return serverError(err, "ai/feedback");
   }
 }

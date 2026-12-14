@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { workspaceDrafts } from "@/db/schema";
 import { eq, and, desc } from "drizzle-orm";
 import { checkOwner, ownerDenied, resolveOwnerDbUserId } from "@/lib/auth";
+import { serverError } from "@/lib/http";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -59,8 +60,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(drafts);
   } catch (error) {
-    console.error("[Workspace GET Error]", error);
-    return NextResponse.json({ error: "Database error fetching drafts" }, { status: 500 });
+    return serverError(error, "lab/workspace:GET");
   }
 }
 
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
     const parsed = createDraftSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid payload", details: parsed.error.flatten() },
+        { error: "Invalid payload", issues: parsed.error.flatten() },
         { status: 400 }
       );
     }
@@ -100,8 +100,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(newDraft[0], { status: 201 });
   } catch (error) {
-    console.error("[Workspace POST Error]", error);
-    return NextResponse.json({ error: "Database error creating draft" }, { status: 500 });
+    return serverError(error, "lab/workspace:POST");
   }
 }
 
@@ -120,7 +119,7 @@ export async function PATCH(request: NextRequest) {
     const parsed = patchDraftSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid payload", details: parsed.error.flatten() },
+        { error: "Invalid payload", issues: parsed.error.flatten() },
         { status: 400 }
       );
     }
@@ -148,8 +147,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json(updated[0]);
   } catch (error) {
-    console.error("[Workspace PATCH Error]", error);
-    return NextResponse.json({ error: "Database error updating draft" }, { status: 500 });
+    return serverError(error, "lab/workspace:PATCH");
   }
 }
 
@@ -183,7 +181,6 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true, id });
   } catch (error) {
-    console.error("[Workspace DELETE Error]", error);
-    return NextResponse.json({ error: "Database error deleting draft" }, { status: 500 });
+    return serverError(error, "lab/workspace:DELETE");
   }
 }

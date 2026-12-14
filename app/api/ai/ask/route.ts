@@ -6,6 +6,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { withAnthropicRetry } from "@/lib/retry";
 import { getClientIP, hashIP } from "@/lib/hash";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { serverError } from "@/lib/http";
 import fs from "fs";
 import path from "path";
 
@@ -261,7 +262,6 @@ Let's begin. Speak in the first person as Nirvana.`;
       },
     });
   } catch (error) {
-    console.error("Ask Nirvana API Error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError(error, "ai/ask");
   }
 }

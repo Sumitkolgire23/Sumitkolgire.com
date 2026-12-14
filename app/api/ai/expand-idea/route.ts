@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { withAnthropicRetry } from "@/lib/retry";
 import { checkOwner, ownerDenied } from "@/lib/auth";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { serverError } from "@/lib/http";
 
 const ExpandIdeaSchema = z.object({
   content: z.string().trim().min(1).max(5000),
@@ -127,7 +128,6 @@ Do not include any explanation, intro text, markdown code blocks (e.g. no \`\`\`
     // Return fallback if Claude call fails or output is malformed
     return NextResponse.json(generateFallback(content));
   } catch (err: unknown) {
-    console.error("Expand Idea API error:", err);
-    return NextResponse.json({ error: "Failed to expand idea" }, { status: 500 });
+    return serverError(err, "ai/expand-idea");
   }
 }

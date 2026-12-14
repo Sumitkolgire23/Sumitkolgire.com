@@ -5,6 +5,7 @@ import path from "path";
 import { getArticles, getPerspectives, getProjects, getDocs, urlSlug } from "@/lib/velite";
 import { getClientIP, hashIP } from "@/lib/hash";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { serverError } from "@/lib/http";
 
 const SlugQuerySchema = z.string().trim().min(1).max(200);
 
@@ -127,7 +128,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ results: formattedResults });
   } catch (error) {
-    console.error("Similarity API error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError(error, "graph/similarity");
   }
 }

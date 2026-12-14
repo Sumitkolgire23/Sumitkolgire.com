@@ -3,6 +3,7 @@ import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { checkOwner, ownerDenied } from "@/lib/auth";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { serverError } from "@/lib/http";
 import {
   assertSafeUrl,
   extractHtmlMetadata,
@@ -160,7 +161,6 @@ Return ONLY valid JSON and absolutely nothing else. No markdown wraps, no extra 
     // Return fallback if Claude API failed or output was malformed
     return NextResponse.json(generateFallbackResource());
   } catch (err: unknown) {
-    console.error("Resource fill API error:", err);
-    return NextResponse.json({ error: "Failed to process resource URL" }, { status: 500 });
+    return serverError(err, "ai/resource-fill");
   }
 }

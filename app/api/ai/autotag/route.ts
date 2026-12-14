@@ -5,6 +5,7 @@ import { getAllTags } from "@/lib/velite";
 import { withAnthropicRetry } from "@/lib/retry";
 import { checkOwner, ownerDenied } from "@/lib/auth";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { serverError } from "@/lib/http";
 
 const AutotagSchema = z
   .object({
@@ -108,7 +109,6 @@ Return ONLY a valid JSON array of string tags, and absolutely nothing else. No m
     // Return fallback if Claude call fails or output is malformed
     return NextResponse.json({ tags: generateFallbackTags() });
   } catch (err: unknown) {
-    console.error("Autotag API error:", err);
-    return NextResponse.json({ error: "Failed to generate tags" }, { status: 500 });
+    return serverError(err, "ai/autotag");
   }
 }

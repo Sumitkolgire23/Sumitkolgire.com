@@ -4,6 +4,7 @@ import { pipeline } from "@huggingface/transformers";
 import { createClient } from "@supabase/supabase-js";
 import { getClientIP, hashIP } from "@/lib/hash";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { serverError } from "@/lib/http";
 import fs from "fs";
 import path from "path";
 
@@ -154,7 +155,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ query, results: formattedMatches });
   } catch (error) {
-    console.error("Semantic search API error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return serverError(error, "search/semantic");
   }
 }
