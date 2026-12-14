@@ -2,9 +2,6 @@ import type { NextConfig } from "next";
 import createBundleAnalyzer from "@next/bundle-analyzer";
 
 const nextConfig: NextConfig = {
-  experimental: {
-    viewTransition: true,
-  },
   // ── IMAGES ──────────────────────────────────────────────
   images: {
     remotePatterns: [
