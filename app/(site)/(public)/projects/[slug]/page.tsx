@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProjectBySlug, getProjects, urlSlug } from "@/lib/velite";
+import { getProjectBySlug, getProjects } from "@/lib/velite";
 import { MDXContent } from "@/components/mdx-content";
 import { TableOfContents } from "@/components/wabi/TableOfContents";
 import { ReactionBar } from "@/components/wabi/ReactionBar";
 export function generateStaticParams() {
-  return getProjects().map((p) => ({ slug: urlSlug(p.slug) }));
+  return getProjects().map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -42,8 +43,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         <article itemScope itemType="https://schema.org/Article">
           <header className="page-section" style={{ paddingBottom: "2rem", paddingTop: "2rem" }}>
             <div className="section-container" style={{ maxWidth: "var(--content-width)", margin: "0 auto" }}>
-              {/* Status + date */}
+              {/* Status + code + period + role */}
               <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap" }}>
+                {project.code && (
+                  <span style={{ fontFamily: "var(--mono)", fontSize: "0.68rem", color: "var(--text4)", letterSpacing: "0.1em" }}>
+                    [{project.code}]
+                  </span>
+                )}
                 <span style={{
                   fontFamily: "var(--mono)", fontSize: "0.65rem", letterSpacing: "0.1em",
                   color: STATUS_COLORS[project.projectStatus] ?? "var(--ghost)",
@@ -53,8 +59,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                   {project.projectStatus}
                 </span>
                 <span style={{ fontFamily: "var(--mono)", fontSize: "0.65rem", color: "var(--ink-mid)" }}>
-                  {new Date(project.date).getFullYear()}
+                  {project.period ?? new Date(project.date).getFullYear()}
                 </span>
+                {project.role && (
+                  <span style={{ fontFamily: "var(--mono)", fontSize: "0.65rem", color: "var(--seal)" }}>
+                    · {project.role}
+                  </span>
+                )}
               </div>
 
               <h1 itemProp="headline" style={{ fontFamily: "var(--serif)", fontSize: "clamp(1.75rem, 5vw, 2.75rem)", fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.02em", color: "var(--ink)", marginBottom: "1rem" }}>
@@ -64,6 +75,28 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
               <p style={{ fontFamily: "var(--serif)", fontStyle: "italic", fontSize: "1.05rem", color: "var(--ink-mid)", lineHeight: 1.7, marginBottom: "1.5rem", maxWidth: "52ch" }}>
                 {project.excerpt}
               </p>
+
+              {/* Key metrics */}
+              {project.metrics && project.metrics.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginBottom: "1.25rem" }}>
+                  {project.metrics.map((metric: string) => (
+                    <span
+                      key={metric}
+                      style={{
+                        fontFamily: "var(--mono)",
+                        fontSize: "0.65rem",
+                        letterSpacing: "0.04em",
+                        color: "var(--text2)",
+                        border: "1px solid var(--border2)",
+                        padding: "0.25rem 0.6rem",
+                        background: "var(--bg2)",
+                      }}
+                    >
+                      {metric}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               {/* Tech stack */}
               {project.stack && project.stack.length > 0 && (
@@ -88,6 +121,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                     GitHub ↗
                   </a>
                 )}
+                {project.paper && (
+                  <Link href={`/research/${project.paper}`} style={{ fontFamily: "var(--mono)", fontSize: "0.72rem", color: "var(--gold)", letterSpacing: "0.04em", textDecoration: "none" }}>
+                    Research Paper →
+                  </Link>
+                )}
               </div>
             </div>
           </header>
@@ -98,9 +136,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
           </div>
 
           <div style={{ maxWidth: "var(--content-width)", margin: "0 auto", padding: "0 1.25rem 2rem" }}>
-            <a href="/projects" style={{ fontFamily: "var(--mono)", fontSize: "0.75rem", color: "var(--ink-mid)", textDecoration: "none" }}>
+            <Link href="/projects" style={{ fontFamily: "var(--mono)", fontSize: "0.75rem", color: "var(--ink-mid)", textDecoration: "none" }}>
               ← All projects
-            </a>
+            </Link>
           </div>
         </article>
 

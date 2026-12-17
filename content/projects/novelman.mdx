@@ -1,60 +1,67 @@
 ---
-title: "NOVELMAN — A Web Novel Platform with AI at the Core"
-date: 2026-04-30
-excerpt: "Building a platform where AI doesn't replace the author — it amplifies the story. Architecture decisions, trade-offs, and lessons from building NOVELMAN."
+title: "NOVELMAN — AI-Integrated Two-Sided Web Novel SaaS"
+code: SK-002
+date: 2026-03-31
+period: "Jul 2025 – Mar 2026"
+role: "Founder & Full-Stack Engineer"
+excerpt: "Live two-sided web novel SaaS (Next.js 15, NestJS, Supabase) serving 2,000+ monthly unique users with the WriterShilp AI author studio and a 17-module RBAC-secured admin panel."
 tags:
   - ai
   - full-stack
   - platform
   - next.js
+  - nestjs
+  - saas
 status: published
 projectStatus: active
 stack:
-  - Next.js
+  - Next.js 15
   - TypeScript
+  - NestJS
   - Supabase
-  - PostgreSQL
-  - Turborepo
+  - Tailwind CSS
+  - Framer Motion
+  - TipTap
+  - RBAC
   - Docker
-githubUrl: https://github.com/sumitkolgire/novelman
+  - VPS
+metrics:
+  - "2,000+ monthly unique users"
+  - "35,000+ total requests"
+  - "17-module admin panel across 3 system layers"
+  - "42-route Next.js frontend with TipTap editor"
+  - "18 AI writing features via NestJS LLM service layer"
+liveUrl: https://novelman.in
+featured: true
+# TODO(sumit): provide verified GitHub repo URL (404 on check) and verify novelman.in origin (returned HTTP 522 during check)
 ---
 
-NOVELMAN started with a simple question: *what if the reading experience was as considered as the writing experience?*
+NOVELMAN is a live two-sided SaaS platform for web novel readers and authors, independently designed, built, and operated since July 2025.
 
-Most novel platforms are read-centric databases. The author uploads a file, readers page through chapters, ads run. NOVELMAN is designed differently: the AI is a collaborator in the authoring process, not an afterthought in the reader experience.
+## Overview & Role
 
-## The problem being solved
-
-Web novel authors — particularly indie authors — have three pain points:
-
-1. **Consistency across long-form work** — character voice drift, plot thread management, world-state tracking
-2. **Discovery** — small authors with good writing struggle to reach readers
-3. **Reader retention** — static reading experiences don't compete well for attention
-
-NOVELMAN targets all three, with AI as an enabling layer for the first and a better product design for the other two.
+As founder and sole full-stack engineer, I architected and shipped both sides of the marketplace—a public reader experience and the **WriterShilp AI** authoring studio—backed by a multi-layered NestJS and Supabase infrastructure.
 
 ## Architecture
 
-The system is a Turborepo monorepo with three main apps:
+The platform spans three system layers across a **42-route Next.js 15 frontend**, a **NestJS backend and LLM service layer**, and **Supabase (PostgreSQL)** deployed on a Dockerized Linux VPS:
 
-- `apps/web` — public-facing reader app (Next.js, SSG for chapters)
-- `apps/studio` — author writing and management environment
-- `apps/api` — shared API (REST + WebSocket)
+- **Reader Platform** — Fast chapter reading routes, progress state, and discovery workflows serving **2,000+ monthly unique users** and **35,000+ total requests**.
+- **WriterShilp AI Studio** — Built around a custom **TipTap editor** with chapter versioning and real-time preview.
+- **17-Module Admin Panel** — Spans 3 system layers for content operations, moderation, and platform governance.
 
-The AI layer uses a multi-agent orchestration pattern: separate agents for continuity checking, character consistency, and style analysis, coordinated by a central router.
+## Key Features & AI Layer
 
-### Database design
+The NestJS LLM service layer delivers **18 AI writing features** designed strictly as opt-in author tooling:
 
-The most interesting decision was the content schema. Chapters are stored as structured prose (not raw HTML), with metadata layers: scene tags, POV character, location, time marker. This structure is what enables the AI to reason about continuity — you can't ask "is this consistent with chapter 12" if chapter 12 is just a blob of text.
+1. **Plot suggestions** and structural beat exploration
+2. **Grammar analysis** and prose clarity checks
+3. **Character-consistency scoring** across chapters
+4. **Readability metrics** and pacing feedback
 
-## What I learned
+## Security & Compliance
 
-**Turborepo has sharp edges.** Build configuration between packages takes more upfront investment than a monolith, but the development speed once set up is significantly better.
-
-**AI in authoring tools needs strict scoping.** Early versions of the AI were too "helpful" — they rewrote prose unprompted. The current design is strictly opt-in: the author triggers analysis, the AI responds, the author decides.
-
-**The reading experience is the product.** The most impactful change wasn't the AI features — it was improving typography, reading progress, and offline capability. Readers notice quality before they notice features.
-
-## Current status
-
-`[ACTIVE]` — In development. Core reading and writing flows are complete. AI continuity features are in beta. Discovery system is next.
+- **RBAC with dual-approval gates** for sensitive administrative actions
+- **Append-only audit logs** for traceability
+- **DPDPA compliance** and **SOC monitoring**
+- **Confidence-scored moderation** with a human-approval fallback

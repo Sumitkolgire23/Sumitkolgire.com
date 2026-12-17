@@ -1,0 +1,43 @@
+---
+title: "GrowthMate — Gamified Developer-Growth SaaS"
+code: SK-005
+date: 2025-02-15
+period: "Jan 2025 – Feb 2025"
+role: "Full-Stack Engineer"
+excerpt: "Gamified developer-growth SaaS featuring a quest engine, RPG skill tree, and the ARIA AI coaching assistant running on a full Docker Compose microservice stack."
+tags:
+  - ai
+  - full-stack
+  - next.js
+  - docker
+  - redis
+  - mongodb
+  - saas
+status: published
+projectStatus: completed
+stack:
+  - Next.js
+  - TypeScript
+  - MongoDB
+  - Redis
+  - BullMQ
+  - Docker Compose
+  - Stripe
+metrics:
+  - "Quest engine + RPG skill tree progression"
+  - "ARIA AI coaching assistant (LLM API)"
+  - "Multi-container Docker Compose production stack"
+  - "Stripe subscriptions + GDPR compliance layer"
+githubUrl: https://github.com/Sumitkolgire23/GrowthMate
+---
+
+GrowthMate turns developer skill-building into structured progression using game mechanics and an integrated AI coaching layer.
+
+## Architecture
+
+The platform runs on a **full Docker Compose production stack** separating concerns across dedicated services:
+
+- **Frontend** — Next.js + TypeScript web application hosting the quest engine and RPG skill tree.
+- **Backend & Queue** — Async job processing backed by **Redis** and **BullMQ**, with **MongoDB Atlas** for persistence.
+- **AI Microservice** — Powers **ARIA**, an LLM-based coaching assistant for developer guidance.
+- **Billing & Privacy** — Integrated **Stripe** subscriptions alongside a dedicated **GDPR** compliance layer.

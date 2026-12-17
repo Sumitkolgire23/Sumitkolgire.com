@@ -33,12 +33,9 @@ function StatusPill({ status }: { status: string }) {
 
 export default function ProjectsPage() {
   const projects = getProjects();
-  const active       = projects.filter(p => p.projectStatus === "active");
-  const experimental = projects.filter(p => p.projectStatus === "experimental");
-  const rest         = projects.filter(p => !["active", "experimental"].includes(p.projectStatus));
-
-  const featured = [...active, ...experimental].slice(0, 2);
-  const grid     = [...active, ...experimental, ...rest].slice(featured.length);
+  const featured = projects.filter((p) => p.featured || p.projectStatus === "active").slice(0, 2);
+  const featuredSlugs = new Set(featured.map((p) => p.slug));
+  const grid = projects.filter((p) => !featuredSlugs.has(p.slug));
 
   return (
     <main style={{ background: "var(--bg)", minHeight: "100vh" }}>
@@ -111,7 +108,7 @@ export default function ProjectsPage() {
               {featured.map((project) => (
                 <Link
                   key={project.slug}
-                  href={`/projects/${project.slug.split("/").pop()}`}
+                  href={`/projects/${project.slug}`}
                   style={{ textDecoration: "none" }}
                 >
                   <div
@@ -125,15 +122,22 @@ export default function ProjectsPage() {
                     }}
                     className="proj-card-dark"
                   >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px" }}>
-                      <StatusPill status={project.projectStatus} />
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px", gap: "12px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                        {project.code && (
+                          <span style={{ fontFamily: "var(--mono)", fontSize: "9.5px", color: "var(--text4)", letterSpacing: ".12em" }}>
+                            [{project.code}]
+                          </span>
+                        )}
+                        <StatusPill status={project.projectStatus} />
+                      </div>
                       <span
                         style={{
                           fontFamily: "var(--mono)", fontSize: "9px",
                           color: "var(--text4)", letterSpacing: ".06em",
                         }}
                       >
-                        {new Date(project.date).getFullYear()}
+                        {project.period ?? new Date(project.date).getFullYear()}
                       </span>
                     </div>
 
@@ -197,28 +201,36 @@ export default function ProjectsPage() {
               {grid.map((project, i, arr) => (
                 <Link
                   key={project.slug}
-                  href={`/projects/${project.slug.split("/").pop()}`}
+                  href={`/projects/${project.slug}`}
                   style={{ textDecoration: "none" }}
                 >
                   <div
                     style={{
                       display: "grid",
-                      gridTemplateColumns: "200px 1fr auto",
-                      gap: "32px", alignItems: "center",
-                      padding: "20px 0",
+                      gridTemplateColumns: "minmax(180px, 240px) 1fr auto",
+                      gap: "24px", alignItems: "center",
+                      padding: "22px 0",
                       borderBottom: i < arr.length - 1 ? "1px solid var(--border)" : "none",
                       transition: "background .2s",
                     }}
                     className="proj-row-dark"
                   >
-                    <h3
-                      style={{
-                        fontFamily: "var(--serif)", fontSize: "1rem",
-                        fontStyle: "italic", fontWeight: 400, color: "var(--text)",
-                      }}
-                    >
-                      {project.title}
-                    </h3>
+                    <div>
+                      {project.code && (
+                        <div style={{ fontFamily: "var(--mono)", fontSize: "9px", color: "var(--text4)", letterSpacing: ".12em", marginBottom: "4px" }}>
+                          [{project.code}] {project.period ? `· ${project.period}` : ""}
+                        </div>
+                      )}
+                      <h3
+                        style={{
+                          fontFamily: "var(--serif)", fontSize: "1.05rem",
+                          fontStyle: "italic", fontWeight: 400, color: "var(--text)",
+                          margin: 0,
+                        }}
+                      >
+                        {project.title}
+                      </h3>
+                    </div>
                     <p style={{ fontSize: "13px", color: "var(--text2)", margin: 0, lineHeight: 1.6 }}>
                       {project.excerpt}
                     </p>
@@ -245,6 +257,18 @@ export default function ProjectsPage() {
         </section>
       )}
 
+      <style>{`
+        @media (max-width: 768px) {
+          .proj-row-dark {
+            grid-template-columns: 1fr !important;
+            gap: 10px !important;
+          }
+          section {
+            padding-left: 20px !important;
+            padding-right: 20px !important;
+          }
+        }
+      `}</style>
     </main>
   );
 }
