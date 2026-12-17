@@ -1,14 +1,16 @@
 -- Phase 7: Align all table identities to auth.users(id)
--- Safe to run on both the live Supabase DB (where lab_entries & nullable ideas.user_id exist)
--- and fresh scratch databases.
+-- Note: Executed inside Drizzle's own migration transaction (no BEGIN/COMMIT here).
+-- If running manually in Supabase SQL Editor, wrap the file in BEGIN; ... COMMIT;.
 
-BEGIN;
-
--- 1. Sync public.users profile rows with auth.users for all kept owner accounts
+-- 1. Sync public.users profile rows ONLY for explicitly allowlisted owner auth UUIDs
 UPDATE public.users u
 SET email = lower(a.email)
 FROM auth.users a
 WHERE u.id = a.id
+  AND a.id IN (
+    '7f9e9062-8577-4d1f-8766-e929b8dc59d0',
+    '29c5bd89-c6e0-4343-b67c-dddc9f717d1d'
+  )
   AND a.email IS NOT NULL
   AND lower(u.email) <> lower(a.email);
 
@@ -20,7 +22,11 @@ SELECT
   COALESCE(a.raw_user_meta_data->>'full_name', 'Sumit Kolgire'),
   COALESCE(a.created_at, now())
 FROM auth.users a
-WHERE a.email IS NOT NULL
+WHERE a.id IN (
+    '7f9e9062-8577-4d1f-8766-e929b8dc59d0',
+    '29c5bd89-c6e0-4343-b67c-dddc9f717d1d'
+  )
+  AND a.email IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = a.id)
   AND NOT EXISTS (SELECT 1 FROM public.users u WHERE lower(u.email) = lower(a.email));
 
@@ -47,7 +53,7 @@ CREATE INDEX IF NOT EXISTS lab_entries_user_id_idx ON public.lab_entries USING b
 CREATE INDEX IF NOT EXISTS lab_entries_type_idx ON public.lab_entries USING btree (type);
 CREATE INDEX IF NOT EXISTS lab_entries_visibility_idx ON public.lab_entries USING btree (visibility);
 
--- 4. Ensure ideas.user_id exists, backfill NULLs to primary owner auth uid, and enforce NOT NULL
+-- 4. Ensure ideas.user_id exists, backfill NULLs ONLY to verified primary owner UUID, and enforce NOT NULL
 ALTER TABLE public.ideas ADD COLUMN IF NOT EXISTS user_id uuid;
 
 DO $$
@@ -56,24 +62,16 @@ DECLARE
 BEGIN
   SELECT id INTO v_owner_id
   FROM auth.users
-  WHERE id = '7f9e9062-8577-4d1f-8766-e929b8dc59d0'
-  LIMIT 1;
+  WHERE id = '7f9e9062-8577-4d1f-8766-e929b8dc59d0';
 
   IF v_owner_id IS NULL THEN
-    SELECT id INTO v_owner_id
-    FROM auth.users
-    ORDER BY created_at ASC
-    LIMIT 1;
+    RAISE EXCEPTION 'Owner auth user % not found; aborting migration', '7f9e9062-8577-4d1f-8766-e929b8dc59d0';
   END IF;
 
-  IF v_owner_id IS NOT NULL THEN
-    UPDATE public.ideas SET user_id = v_owner_id WHERE user_id IS NULL;
-    UPDATE public.goals SET user_id = v_owner_id WHERE user_id IS NULL;
-  END IF;
+  UPDATE public.ideas SET user_id = v_owner_id WHERE user_id IS NULL;
+  UPDATE public.goals SET user_id = v_owner_id WHERE user_id IS NULL;
 
-  IF NOT EXISTS (SELECT 1 FROM public.ideas WHERE user_id IS NULL) THEN
-    ALTER TABLE public.ideas ALTER COLUMN user_id SET NOT NULL;
-  END IF;
+  ALTER TABLE public.ideas ALTER COLUMN user_id SET NOT NULL;
 END $$;
 
 CREATE INDEX IF NOT EXISTS ideas_user_id_idx ON public.ideas USING btree (user_id);
@@ -114,5 +112,3 @@ ALTER TABLE public.goals
 ALTER TABLE public.workspace_drafts
   ADD CONSTRAINT workspace_drafts_user_id_users_id_fk
   FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE ON UPDATE NO ACTION;
-
-COMMIT;

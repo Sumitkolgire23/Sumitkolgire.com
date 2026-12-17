@@ -2,8 +2,7 @@
 -- IMPORTANT: Do NOT use FORCE ROW LEVEL SECURITY. Drizzle connects as the table owner
 -- and must bypass RLS for server-side operations, while Supabase REST (anon/authenticated)
 -- and client sessions are strictly governed by the policies below.
-
-BEGIN;
+-- Note: Executed inside Drizzle's own migration transaction (no BEGIN/COMMIT here).
 
 -- 1. Enable RLS on every table (deny-by-default unless a policy grants access)
 ALTER TABLE public.users              ENABLE ROW LEVEL SECURITY;
@@ -81,5 +80,3 @@ DROP POLICY IF EXISTS reactions_anon_insert ON public.reactions;
 CREATE POLICY reactions_anon_insert ON public.reactions
   FOR INSERT TO anon, authenticated
   WITH CHECK (type IN ('like', 'idea', 'fire'));
-
-COMMIT;
