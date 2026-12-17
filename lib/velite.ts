@@ -1,8 +1,9 @@
 import { articles, perspectives, projects, docs } from "#site/content";
 
-// s.path() returns "articles/my-slug" — strip the prefix for URL routing
-function urlSlug(pathSlug: string) {
-  return pathSlug.split("/").pop() ?? pathSlug;
+// id = "<collection>/<slug>" (e.g. "articles/my-slug") for DB/embedding keys
+// slug = bare leaf slug (e.g. "my-slug") for URL routing
+function urlSlug(pathOrSlug: string) {
+  return pathOrSlug.split("/").pop() ?? pathOrSlug;
 }
 
 /**
@@ -26,7 +27,8 @@ export function getArticles() {
 }
 
 export function getArticleBySlug(slug: string) {
-  return getArticles().find((a) => urlSlug(a.slug) === slug);
+  const leaf = urlSlug(slug);
+  return getArticles().find((a) => a.slug === leaf);
 }
 
 export function getFeaturedArticles() {
@@ -34,8 +36,9 @@ export function getFeaturedArticles() {
 }
 
 export function getRelatedArticles(slug: string, tags: string[], limit = 3) {
+  const leaf = urlSlug(slug);
   return getArticles()
-    .filter((a) => a.slug !== slug && a.tags.some((t: string) => tags.includes(t)))
+    .filter((a) => a.slug !== leaf && a.tags.some((t: string) => tags.includes(t)))
     .slice(0, limit);
 }
 
@@ -47,7 +50,8 @@ export function getPerspectives() {
 }
 
 export function getPerspectiveBySlug(slug: string) {
-  return getPerspectives().find((p) => urlSlug(p.slug) === slug);
+  const leaf = urlSlug(slug);
+  return getPerspectives().find((p) => p.slug === leaf);
 }
 
 export function getFeaturedPerspectives() {
@@ -61,7 +65,8 @@ export function getProjects() {
 }
 
 export function getProjectBySlug(slug: string) {
-  return getProjects().find((p) => urlSlug(p.slug) === slug);
+  const leaf = urlSlug(slug);
+  return getProjects().find((p) => p.slug === leaf);
 }
 
 // ── DOCS ───────────────────────────────────────────────────────
@@ -71,7 +76,8 @@ export function getDocs() {
 }
 
 export function getDocBySlug(slug: string) {
-  return getDocs().find((d) => urlSlug(d.slug) === slug);
+  const leaf = urlSlug(slug);
+  return getDocs().find((d) => d.slug === leaf);
 }
 
 /** Returns the URL-safe last segment of a Velite s.path() slug */

@@ -148,7 +148,7 @@ async function run() {
           const embedding = Array.from(output.data);
           
           allEmbeddings.push({
-            content_id: item.slug, // e.g. "articles/hello-this-is-my-lab"
+            content_id: item.id, // e.g. "articles/hello-this-is-my-lab"
             content_type: type,
             chunk_index: i,
             chunk_content: chunk,

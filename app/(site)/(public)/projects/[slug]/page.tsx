@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getProjectBySlug, getProjects, urlSlug } from "@/lib/velite";
 import { MDXContent } from "@/components/mdx-content";
-import { InkDivider } from "@/components/wabi/InkDivider";
 import { TableOfContents } from "@/components/wabi/TableOfContents";
 import { ReactionBar } from "@/components/wabi/ReactionBar";
 export function generateStaticParams() {
@@ -95,7 +94,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
 
           <div className="prose-wabi" style={{ maxWidth: "var(--content-width)", margin: "0 auto", padding: "1rem 1.25rem 4rem" }} itemProp="articleBody">
             <MDXContent code={project.body} />
-            <ReactionBar postSlug={project.slug} />
+            <ReactionBar postSlug={project.id} />
           </div>
 
           <div style={{ maxWidth: "var(--content-width)", margin: "0 auto", padding: "0 1.25rem 2rem" }}>

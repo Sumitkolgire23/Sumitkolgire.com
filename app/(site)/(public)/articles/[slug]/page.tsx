@@ -64,8 +64,8 @@ export default async function ArticlePage({
 
   // Fetch semantic related posts and dynamic AI insight badge
   const [related, insight] = await Promise.all([
-    getSemanticRelatedPosts(article.slug, 3),
-    generateInsightBadge(article.title, article.excerpt, article.slug),
+    getSemanticRelatedPosts(article.id, 3),
+    generateInsightBadge(article.title, article.excerpt, article.id),
   ]);
 
   return (
@@ -292,7 +292,7 @@ export default async function ArticlePage({
             <MDXContent code={article.body} />
             
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "20px", marginTop: "3rem", borderTop: "1px solid var(--border)", paddingTop: "1.5rem" }}>
-              <ReactionBar postSlug={article.slug} />
+              <ReactionBar postSlug={article.id} />
               <SocialShare title={article.title} />
             </div>
           </div>

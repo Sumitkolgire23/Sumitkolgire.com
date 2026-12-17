@@ -1,0 +1,60 @@
+---
+title: "NOVELMAN — A Web Novel Platform with AI at the Core"
+date: 2026-04-30
+excerpt: "Building a platform where AI doesn't replace the author — it amplifies the story. Architecture decisions, trade-offs, and lessons from building NOVELMAN."
+tags:
+  - ai
+  - full-stack
+  - platform
+  - next.js
+status: published
+projectStatus: active
+stack:
+  - Next.js
+  - TypeScript
+  - Supabase
+  - PostgreSQL
+  - Turborepo
+  - Docker
+githubUrl: https://github.com/sumitkolgire/novelman
+---
+
+NOVELMAN started with a simple question: *what if the reading experience was as considered as the writing experience?*
+
+Most novel platforms are read-centric databases. The author uploads a file, readers page through chapters, ads run. NOVELMAN is designed differently: the AI is a collaborator in the authoring process, not an afterthought in the reader experience.
+
+## The problem being solved
+
+Web novel authors — particularly indie authors — have three pain points:
+
+1. **Consistency across long-form work** — character voice drift, plot thread management, world-state tracking
+2. **Discovery** — small authors with good writing struggle to reach readers
+3. **Reader retention** — static reading experiences don't compete well for attention
+
+NOVELMAN targets all three, with AI as an enabling layer for the first and a better product design for the other two.
+
+## Architecture
+
+The system is a Turborepo monorepo with three main apps:
+
+- `apps/web` — public-facing reader app (Next.js, SSG for chapters)
+- `apps/studio` — author writing and management environment
+- `apps/api` — shared API (REST + WebSocket)
+
+The AI layer uses a multi-agent orchestration pattern: separate agents for continuity checking, character consistency, and style analysis, coordinated by a central router.
+
+### Database design
+
+The most interesting decision was the content schema. Chapters are stored as structured prose (not raw HTML), with metadata layers: scene tags, POV character, location, time marker. This structure is what enables the AI to reason about continuity — you can't ask "is this consistent with chapter 12" if chapter 12 is just a blob of text.
+
+## What I learned
+
+**Turborepo has sharp edges.** Build configuration between packages takes more upfront investment than a monolith, but the development speed once set up is significantly better.
+
+**AI in authoring tools needs strict scoping.** Early versions of the AI were too "helpful" — they rewrote prose unprompted. The current design is strictly opt-in: the author triggers analysis, the AI responds, the author decides.
+
+**The reading experience is the product.** The most impactful change wasn't the AI features — it was improving typography, reading progress, and offline capability. Readers notice quality before they notice features.
+
+## Current status
+
+`[ACTIVE]` — In development. Core reading and writing flows are complete. AI continuity features are in beta. Discovery system is next.

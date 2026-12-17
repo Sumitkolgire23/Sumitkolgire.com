@@ -19,7 +19,7 @@ export async function GET() {
       label: item.title,
       type: "article",
       url: `/articles/${urlSlug(item.slug)}`,
-      description: item.description || "",
+      description: item.excerpt || "",
       tags: item.tags || [],
       date: item.date || "",
     });
@@ -39,7 +39,7 @@ export async function GET() {
       label: item.title,
       type: "perspective",
       url: `/perspectives/${urlSlug(item.slug)}`,
-      description: item.description || "",
+      description: item.excerpt || "",
       tags: item.tags || [],
       date: item.date || "",
     });
@@ -59,7 +59,7 @@ export async function GET() {
       label: item.title,
       type: "project",
       url: `/projects/${urlSlug(item.slug)}`,
-      description: item.description || "",
+      description: item.excerpt || "",
       tags: item.tags || [],
       date: item.date || "",
     });
@@ -79,7 +79,7 @@ export async function GET() {
       label: item.title,
       type: "doc",
       url: `/docs/${urlSlug(item.slug)}`,
-      description: item.description || "",
+      description: item.excerpt || "",
       tags: item.tags || [],
       date: item.date || "",
     });

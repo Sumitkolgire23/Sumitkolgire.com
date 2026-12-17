@@ -35,8 +35,8 @@ export default async function PerspectivePage({ params }: { params: Promise<{ sl
 
   // Fetch semantic related posts and dynamic AI insight badge
   const [related, insight] = await Promise.all([
-    getSemanticRelatedPosts(pov.slug, 3),
-    generateInsightBadge(pov.title, pov.excerpt, pov.slug),
+    getSemanticRelatedPosts(pov.id, 3),
+    generateInsightBadge(pov.title, pov.excerpt, pov.id),
   ]);
 
   return (
@@ -169,7 +169,7 @@ export default async function PerspectivePage({ params }: { params: Promise<{ sl
             <MDXContent code={pov.body} />
             
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "20px", marginTop: "3rem", borderTop: "1px solid var(--border)", paddingTop: "1.5rem" }}>
-              <ReactionBar postSlug={pov.slug} />
+              <ReactionBar postSlug={pov.id} />
               <SocialShare title={pov.title} />
             </div>
           </div>
