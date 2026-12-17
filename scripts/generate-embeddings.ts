@@ -190,11 +190,12 @@ async function run() {
           }
         }
 
-        // Fetch public diary entries
+        // Fetch public diary entries (excluding soft-deleted rows)
         const { data: publicDiary, error: diaryErr } = await supabase
           .from("diary_entries")
           .select("id, content, written_at")
-          .eq("is_public", true);
+          .eq("is_public", true)
+          .is("deleted_at", null);
           
         if (diaryErr) {
           console.log("Could not fetch public diary entries:", diaryErr.message);
@@ -217,8 +218,9 @@ async function run() {
             }
           }
         }
-      } catch (err: any) {
-        console.log("Supabase fetch failed (skipping db content):", err.message || err);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.log("Supabase fetch failed (skipping db content):", msg);
       }
     }
 
@@ -276,16 +278,18 @@ async function run() {
     } else {
       console.log("[INFO] No Supabase credentials provided or connection inactive. Saved locally only.");
     }
-  } catch (err: any) {
-    console.error("[FATAL] Global embedding generation failure:", err.message || err);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[FATAL] Global embedding generation failure:", msg);
     if (supabase) {
       try {
         console.log("Recording failure status to site_config...");
         await supabase
           .from("site_config")
           .upsert({ key: "last_embedding_sync_status", value: "failed", updated_at: new Date().toISOString() });
-      } catch (logErr: any) {
-        console.error("Failed to log execution failure to site_config:", logErr.message || logErr);
+      } catch (logErr: unknown) {
+        const logMsg = logErr instanceof Error ? logErr.message : String(logErr);
+        console.error("Failed to log execution failure to site_config:", logMsg);
       }
     }
   }

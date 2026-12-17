@@ -1,7 +1,7 @@
--- Emergency rollback script for migration 0008_enable_rls.sql
--- Kept in docs/sql/ (outside db/migrations/) so Drizzle migrator never runs it automatically.
--- Note: For full 0002-0008 database rollback (removing new tables/constraints), restore from
--- the pre-migration encrypted backup (docs/RESTORE.md) rather than relying on this script alone.
+-- Disposable/scratch teardown helper for migration 0008_enable_rls.sql ONLY.
+-- DO NOT run this in production as a mitigation — disabling RLS re-exposes Finding #4.
+-- For production mitigation: add a targeted owner policy via a forward migration,
+-- or restore from the pre-migration encrypted backup (docs/RESTORE.md) for a full rollback.
 
 BEGIN;
 

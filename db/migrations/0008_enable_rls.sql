@@ -21,6 +21,7 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION public.is_owner() FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.is_owner() FROM anon;
 GRANT EXECUTE ON FUNCTION public.is_owner() TO authenticated;
 
 -- 1. Enable RLS on every table (deny-by-default unless a policy grants access)

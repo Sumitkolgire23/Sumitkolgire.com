@@ -2,7 +2,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { checkOwner } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { siteConfig, contentEmbeddings } from "@/db/schema";
+import {
+  siteConfig,
+  contentEmbeddings,
+  goals as goalsTable,
+  resources as resourcesTable,
+} from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { calculateStreak, computeHeatmap } from "../utils";
 import { Activity, BookOpen, Calendar, Cpu, Lightbulb, PenTool } from "lucide-react";
@@ -45,19 +50,18 @@ export default async function LabDashboard() {
     .order("planted_at", { ascending: false });
   const ideas = rawIdeas ?? [];
 
-  // Fetch resources
-  const { data: rawResources } = await supabase
-    .from("resources")
-    .select("*")
-    .order("added_at", { ascending: false });
-  const resources = rawResources ?? [];
+  // Fetch resources (Drizzle so owner lab sees both active and inactive resources)
+  const resources = await db
+    .select()
+    .from(resourcesTable)
+    .orderBy(desc(resourcesTable.addedAt));
 
-  // Fetch goals
-  const { data: rawGoals } = await supabase
-    .from("goals")
-    .select("*")
-    .order("created_at", { ascending: false });
-  const goals = rawGoals ?? [];
+  // Fetch goals (Drizzle so RLS-protected goals load cleanly for owner auth uid)
+  const goals = await db
+    .select()
+    .from(goalsTable)
+    .where(eq(goalsTable.userId, owner.user.id))
+    .orderBy(desc(goalsTable.createdAt));
 
   // ── 2. Calculate Streaks & Heatmap ──────────────────────────────────────────
   const diaryDates = entries.map(e => e.created_at);
@@ -128,7 +132,7 @@ export default async function LabDashboard() {
       type: "resource",
       title: r.title,
       subtitle: `${r.domain} · library link`,
-      timestamp: new Date(r.added_at),
+      timestamp: new Date(r.addedAt),
       href: `/lab/reading`,
     })),
   ].sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()).slice(0, 6);
