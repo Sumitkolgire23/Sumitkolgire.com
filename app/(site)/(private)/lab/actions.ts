@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { SECTION_TYPE_MAP } from "./constants";
 import { checkOwner } from "@/lib/auth";
-import { assertSafeUrl, extractHtmlMetadata, safeFetchHtml } from "@/lib/safe-fetch";
+import { isSafePublicUrl } from "@/app/api/ai/resource-fill/route";
 
 /** Create a blank entry and return its ID */
 export async function createLabEntry(section: string): Promise<{ id: string } | { error: string }> {
@@ -56,7 +56,7 @@ export async function importResearchEntry(payload: {
       console.error("[importResearchEntry]", error?.message);
       return { error: "Failed to import entry." };
     }
-    
+
     revalidatePath("/lab/research");
     return { id: data.id };
   } catch {
@@ -74,12 +74,10 @@ export async function saveLabEntry(
     if (!owner.ok) return { ok: false, error: "Unauthorized" };
     const { supabase, user } = owner;
 
-    // Build a partial update — only include fields that were explicitly provided.
-    // This prevents an autosave from clobbering tags managed by MetadataPanel.
     const update: Record<string, unknown> = {};
-    if (payload.title    !== undefined) update.title      = payload.title;
-    if (payload.content  !== undefined) update.content    = payload.content;
-    if (payload.tags     !== undefined) update.tags       = payload.tags;
+    if (payload.title !== undefined) update.title = payload.title;
+    if (payload.content !== undefined) update.content = payload.content;
+    if (payload.tags !== undefined) update.tags = payload.tags;
     if (payload.wordCount !== undefined) update.word_count = payload.wordCount;
 
     if (Object.keys(update).length === 0) return { ok: true };
@@ -88,11 +86,11 @@ export async function saveLabEntry(
       .from("lab_entries")
       .update(update)
       .eq("id", id)
-      .eq("user_id", user.id);   // extra RLS guard
+      .eq("user_id", user.id);
 
     if (error) {
       console.error("[saveLabEntry]", error.message);
-      return { ok: false, error: "Failed to save entry." };
+      return { ok: false, error: "Failed to save entry" };
     }
 
     revalidatePath("/lab");
@@ -118,8 +116,6 @@ export async function updateLabEntryMeta(
     if (!owner.ok) return { ok: false };
     const { supabase, user } = owner;
 
-    // Whitelist every field explicitly — never pass raw client payload to update().
-    // This prevents mass-assignment (e.g. a client sending { user_id: '...' }).
     const ALLOWED_VISIBILITY = ["private", "public", "unlisted"] as const;
     const ALLOWED_TYPES = ["log", "reflection", "experiment", "breakthrough", "research", "idea", "reference", "decision"] as const;
     const ALLOWED_MOODS = ["stillness", "chaos", "breakthrough", "reflection", ""] as const;
@@ -148,7 +144,6 @@ export async function updateLabEntryMeta(
       safe.pinned = Boolean(payload.pinned);
     }
     if (payload.tags !== undefined) {
-      // Sanitize tags: lowercase strings, no special chars, max 20 tags, max 32 chars each
       safe.tags = (Array.isArray(payload.tags) ? payload.tags : [])
         .slice(0, 20)
         .map((t) => String(t).toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 32))
@@ -192,10 +187,6 @@ export async function deleteLabEntry(id: string): Promise<{ ok: boolean }> {
 const RIPENESS_LADDER = ["seed", "sprout", "ripe", "published"] as const;
 type Ripeness = (typeof RIPENESS_LADDER)[number];
 
-/**
- * Promote an idea to the next ripeness level.
- * Returns { nextRipeness } on success so the client can update optimistically.
- */
 export async function promoteIdea(
   id: string,
   currentRipeness: string,
@@ -211,7 +202,6 @@ export async function promoteIdea(
     }
     const nextRipeness = RIPENESS_LADDER[currentIdx + 1];
 
-    // Fetch current tags so we only swap out the ripeness tag, preserving others
     const { data: entry, error: fetchError } = await supabase
       .from("lab_entries")
       .select("tags")
@@ -251,27 +241,45 @@ export async function fetchArxivMetadata(id: string): Promise<{ title: string; u
     const owner = await checkOwner();
     if (!owner.ok) return { title: "", url: "", error: "Unauthorized" };
 
+    // Validate arXiv ID format strictly to prevent SSRF / header injection
     const cleanId = id.trim();
-    const arxivRegex = /^(\d{4}\.\d{4,5}(v\d+)?|[a-z-]+(\.[a-z]{2})?\/\d{7})$/i;
+    const arxivRegex = /^(\d{4}\.\d{4,5}(v\d+)?|[a-z\-]+(\.[a-z]{2})?\/\d{7})$/i;
     if (!arxivRegex.test(cleanId)) {
       return { title: "", url: "", error: "Invalid arXiv ID format." };
     }
 
     const res = await fetch(`https://export.arxiv.org/abs/${encodeURIComponent(cleanId)}`, {
       signal: AbortSignal.timeout(6000),
+      headers: {
+        "User-Agent": "SumitKolgire-Lab/1.0",
+      },
     });
     if (!res.ok) throw new Error(`arXiv responded with ${res.status}`);
     const html = await res.text();
-    
-    // Extract title
+
     const titleMatch = html.match(/<h1 class="title[^"]*">\s*<span[^>]*>[^<]*<\/span>\s*([\s\S]*?)<\/h1>/i);
     const title = titleMatch ? titleMatch[1].trim() : `arXiv:${cleanId}`;
 
-    return { title, url: `https://arxiv.org/abs/${encodeURIComponent(cleanId)}` };
+    return { title, url: `https://arxiv.org/abs/${cleanId}` };
   } catch (error) {
     console.error("[fetchArxivMetadata]", error);
     return { title: "", url: "", error: "Could not fetch arXiv metadata. Check the ID." };
   }
+}
+
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&mdash;/g, "—")
+    .replace(/&ndash;/g, "–")
+    .replace(/&lsquo;/g, "‘")
+    .replace(/&rsquo;/g, "’")
+    .replace(/&ldquo;/g, "“")
+    .replace(/&rdquo;/g, "”");
 }
 
 /** Batch import resource/reading references from comma-separated URLs */
@@ -286,16 +294,15 @@ export async function importBatchReferences(urlsString: string): Promise<{ count
       .map((url) => url.trim())
       .filter((url) => {
         try {
-          assertSafeUrl(url);
-          return true;
+          new URL(url);
+          return isSafePublicUrl(url); // Apply SSRF defense
         } catch {
           return false;
         }
-      })
-      .slice(0, 20);
+      });
 
     if (urls.length === 0) {
-      return { count: 0, error: "No valid URLs provided." };
+      return { count: 0, error: "No valid, safe URLs provided." };
     }
 
     let successCount = 0;
@@ -305,14 +312,34 @@ export async function importBatchReferences(urlsString: string): Promise<{ count
       let description = "";
 
       try {
-        const parsedUrl = assertSafeUrl(url);
-        const domainName = parsedUrl.hostname.replace("www.", "");
+        const parsedUrl = new URL(url);
+        const domainName = parsedUrl.hostname.replace(/^www\./, "");
 
-        const fetched = await safeFetchHtml(parsedUrl.toString());
-        if (fetched) {
-          const meta = extractHtmlMetadata(fetched.html);
-          title = meta.title;
-          description = meta.description;
+        const response = await fetch(url, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          },
+          signal: AbortSignal.timeout(5000),
+        });
+
+        if (response.ok) {
+          const html = await response.text();
+          const snippet = html.slice(0, 100000);
+
+          const titleMatch = snippet.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+          if (titleMatch) {
+            title = decodeHtmlEntities(titleMatch[1].trim());
+          }
+
+          const descMatch =
+            snippet.match(/<meta[^>]+name=["']description["'][^>]+content=["']([\s\S]*?)["']/i) ||
+            snippet.match(/<meta[^>]+content=["']([\s\S]*?)["'][^>]+name=["']description["']/i) ||
+            snippet.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([\s\S]*?)["']/i) ||
+            snippet.match(/<meta[^>]+content=["']([\s\S]*?)["'][^>]+property=["']og:description["']/i);
+          if (descMatch) {
+            description = decodeHtmlEntities(descMatch[1].trim());
+          }
         }
 
         if (!title) {
@@ -321,27 +348,25 @@ export async function importBatchReferences(urlsString: string): Promise<{ count
           title = lastSegment.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
         }
       } catch (e) {
-        console.warn("[importBatchReferences] Scraping failed", e);
+        console.warn(`Scraping failed for ${url}`, e);
         try {
-          title = new URL(url).hostname.replace("www.", "");
+          title = new URL(url).hostname.replace(/^www\./, "");
         } catch {
           title = "Untitled Reference";
         }
       }
 
-      const { error } = await supabase
-        .from("lab_entries")
-        .insert({
-          user_id: user.id,
-          type: "reference",
-          title: title || "Untitled Reference",
-          content: {
-            url,
-            description,
-            notes: "",
-          },
-          tags: ["want"],
-        });
+      const { error } = await supabase.from("lab_entries").insert({
+        user_id: user.id,
+        type: "reference",
+        title: title || "Untitled Reference",
+        content: {
+          url,
+          description,
+          notes: "",
+        },
+        tags: ["want"],
+      });
 
       if (!error) {
         successCount++;
@@ -356,4 +381,3 @@ export async function importBatchReferences(urlsString: string): Promise<{ count
     return { count: 0, error: "Failed to import references." };
   }
 }
-

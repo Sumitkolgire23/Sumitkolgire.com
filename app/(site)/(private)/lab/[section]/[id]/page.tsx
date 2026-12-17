@@ -1,7 +1,6 @@
-import { cookies } from "next/headers";
-import { createClient } from "@/utils/supabase/server";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
+import { checkOwner } from "@/lib/auth";
 import LabEditor from "@/components/lab/LabEditor";
 import MetadataPanel from "@/components/lab/MetadataPanel";
 import { ReadingDetailView } from "@/components/lab/ReadingDetailView";
@@ -17,12 +16,9 @@ export default async function LabEntryPage({
   const { section, id } = await params;
   if (!SECTION_MAP[section] && section !== "published") redirect("/lab");
 
-  const cookieStore = await cookies();
-  const supabase = await createClient(cookieStore);
-
-  // Verify ownership — prevents IDOR (any auth'd user reading another's entry by UUID)
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const owner = await checkOwner();
+  if (!owner.ok) redirect(owner.status === 401 ? "/login" : "/");
+  const { user, supabase } = owner;
 
   const { data: entry } = await supabase
     .from("lab_entries")

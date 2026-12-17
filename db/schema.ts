@@ -1,5 +1,4 @@
 import {
-  pgSchema,
   pgTable,
   text,
   uuid,
@@ -14,17 +13,10 @@ import {
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
-const authSchema = pgSchema("auth");
-const authUsers = authSchema.table("users", {
-  id: uuid("id").primaryKey(),
-});
-
 // ── USERS ─────────────────────────────────────────────────────────────────────
-// Owner profile rows — 1:1 with auth.users(id)
+// Single admin row — only Sumit
 export const users = pgTable("users", {
-  id: uuid("id")
-    .primaryKey()
-    .references(() => authUsers.id, { onDelete: "cascade" }),
+  id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
   role: text("role").notNull().default("OWNER"), // OWNER | EDITOR
   name: text("name").notNull(),
@@ -41,7 +33,7 @@ export const diaryEntries = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
       .notNull()
-      .references(() => authUsers.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "cascade" }),
     content: text("content").notNull(),
     mood: text("mood"), // breakthrough | chaos | stillness | reflection
     isPublic: boolean("is_public").default(false).notNull(),
@@ -64,9 +56,6 @@ export const ideas = pgTable(
   "ideas",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => authUsers.id, { onDelete: "cascade" }),
     content: text("content").notNull(),
     ripeness: text("ripeness").default("seed").notNull(), // seed | sprout | ripe | published
     tags: text("tags").array().default([]),
@@ -76,36 +65,8 @@ export const ideas = pgTable(
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (t) => ({
-    userIdIdx: index("ideas_user_id_idx").on(t.userId),
     ripenessIdx: index("ideas_ripeness_idx").on(t.ripeness),
     plantedAtIdx: index("ideas_planted_at_idx").on(t.plantedAt),
-  })
-);
-
-// ── LAB ENTRIES ────────────────────────────────────────────────────────────────
-// Unified Scriptorium / Research / Diary / Reference entries keyed by auth.users.id
-export const labEntries = pgTable(
-  "lab_entries",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => authUsers.id, { onDelete: "cascade" }),
-    type: text("type").notNull(),
-    title: text("title"),
-    content: jsonb("content"),
-    tags: text("tags").array(),
-    visibility: text("visibility").default("private").notNull(),
-    pinned: boolean("pinned").default(false),
-    wordCount: integer("word_count").default(0),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
-    deletedAt: timestamp("deleted_at", { withTimezone: true }),
-  },
-  (t) => ({
-    userIdIdx: index("lab_entries_user_id_idx").on(t.userId),
-    typeIdx: index("lab_entries_type_idx").on(t.type),
-    visibilityIdx: index("lab_entries_visibility_idx").on(t.visibility),
   })
 );
 
@@ -183,7 +144,7 @@ export const auditLog = pgTable(
   "audit_log",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id").references(() => authUsers.id),
+    userId: uuid("user_id").references(() => users.id),
     action: text("action").notNull(), // e.g. "DELETE_SUBSCRIBER", "PUBLISH_ARTICLE"
     target: text("target"), // e.g. subscriber email (hashed) or article slug
     metadata: jsonb("metadata"), // additional context
@@ -322,7 +283,7 @@ export const goals = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
-      .references(() => authUsers.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     targetDate: timestamp("target_date"),
     isCompleted: boolean("is_completed").default(false).notNull(),
@@ -343,7 +304,7 @@ export const workspaceDrafts = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
       .notNull()
-      .references(() => authUsers.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     content: text("content").notNull(),
     type: text("type").notNull(), // 'article' | 'perspective' | 'free_write'

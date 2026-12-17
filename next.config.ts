@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import path from "path";
 import createBundleAnalyzer from "@next/bundle-analyzer";
 
 const nextConfig: NextConfig = {
@@ -17,7 +18,9 @@ const nextConfig: NextConfig = {
   // ── TURBOPACK ───────────────────────────────────────────
   // Next.js 16 uses Turbopack by default. Velite runs as a
   // pre-build step via the `prebuild` / `predev` npm scripts.
-  turbopack: {},
+  turbopack: {
+    root: path.resolve(__dirname),
+  },
 
   // ── SECURITY HEADERS ────────────────────────────────────
   async headers() {

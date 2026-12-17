@@ -1,69 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { pipeline } from "@huggingface/transformers";
 import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 import { withAnthropicRetry } from "@/lib/retry";
-import { getClientIP, hashIP } from "@/lib/hash";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
-import { serverError } from "@/lib/http";
+import { checkRateLimit, rateLimits } from "@/lib/rate-limit";
+import { z } from "zod";
 import fs from "fs";
 import path from "path";
 
-const AskSchema = z.object({
-  message: z.string().trim().min(1, "Missing message").max(1000, "Message too long"),
-  history: z
-    .array(
-      z.object({
-        role: z.enum(["user", "assistant"]),
-        content: z.string().max(2000),
-      })
-    )
-    .max(10)
-    .optional()
-    .default([]),
-});
+export const dynamic = "force-dynamic";
 
-interface EmbeddingMatch {
-  content_id?: string;
-  content_type?: string;
-  chunk_index?: number;
-  chunk_content?: string;
-  similarity: number;
-}
-
-interface LocalEmbeddingNode {
-  content_id: string;
-  content_type: string;
-  chunk_index: number;
-  chunk_content: string;
-  embedding: number[];
-}
-
-type ExtractorFn = (
-  text: string,
-  opts: { pooling: "mean"; normalize: boolean }
-) => Promise<{ data: ArrayLike<number> }>;
-
-// Initialize Anthropic SDK
-const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY || "",
-});
+// Initialize Anthropic SDK safely
+const apiKey = process.env.ANTHROPIC_API_KEY || "";
+const anthropic = apiKey ? new Anthropic({ apiKey }) : null;
 
 // Initialize Supabase Client
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
-const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
+const supabase = (supabaseUrl && supabaseAnonKey) ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
 // Global model cache to prevent reloading on every API call (cold-start optimization)
-let pipelineCache: ExtractorFn | null = null;
+let pipelineCache: any = null;
 
-async function getExtractor(): Promise<ExtractorFn> {
+async function getExtractor() {
   if (!pipelineCache) {
-    pipelineCache = (await pipeline(
-      "feature-extraction",
-      "Xenova/all-MiniLM-L6-v2"
-    )) as unknown as ExtractorFn;
+    pipelineCache = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2");
   }
   return pipelineCache;
 }
@@ -78,17 +39,13 @@ function cosineSimilarity(a: number[], b: number[]): number {
     normA += a[i] * a[i];
     normB += b[i] * b[i];
   }
-  if (normA === 0 || normB === 0) return 0;
-  return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
+  const denom = Math.sqrt(normA) * Math.sqrt(normB);
+  return denom === 0 ? 0 : dotProduct / denom;
 }
 
 // Hybrid matcher (Supabase RPC -> local embeddings.json fallback)
-async function matchEmbeddings(
-  queryEmbedding: number[],
-  matchThreshold = 0.15,
-  matchCount = 6
-): Promise<EmbeddingMatch[]> {
-  let results: EmbeddingMatch[] = [];
+async function matchEmbeddings(queryEmbedding: number[], matchThreshold = 0.15, matchCount = 6) {
+  let results: any[] = [];
   if (supabase) {
     try {
       const { data, error } = await supabase.rpc("match_embeddings", {
@@ -96,11 +53,11 @@ async function matchEmbeddings(
         match_threshold: matchThreshold,
         match_count: matchCount,
       });
-      if (!error && Array.isArray(data) && data.length > 0) {
-        results = data as EmbeddingMatch[];
+      if (!error && data && data.length > 0) {
+        results = data;
       }
     } catch (e) {
-      console.log("Supabase RPC failed, using offline fallback:", e);
+      console.warn("Supabase RPC failed, using offline fallback:", e);
     }
   }
 
@@ -110,9 +67,9 @@ async function matchEmbeddings(
       const jsonPath = path.join(process.cwd(), "public", "embeddings.json");
       if (fs.existsSync(jsonPath)) {
         const fileContent = fs.readFileSync(jsonPath, "utf-8");
-        const embeddings = JSON.parse(fileContent) as LocalEmbeddingNode[];
+        const embeddings = JSON.parse(fileContent);
 
-        const scored: EmbeddingMatch[] = embeddings.map((node) => {
+        const scored = embeddings.map((node: any) => {
           const similarity = cosineSimilarity(queryEmbedding, node.embedding);
           return {
             content_id: node.content_id,
@@ -123,12 +80,12 @@ async function matchEmbeddings(
           };
         });
 
-        results = scored.filter((item) => item.similarity >= matchThreshold);
+        results = scored.filter((item: any) => item.similarity >= matchThreshold);
         if (results.length === 0) {
           results = scored;
         }
 
-        results.sort((a, b) => b.similarity - a.similarity);
+        results.sort((a: any, b: any) => b.similarity - a.similarity);
         results = results.slice(0, matchCount);
       }
     } catch (err) {
@@ -138,48 +95,69 @@ async function matchEmbeddings(
   return results;
 }
 
+const askRequestSchema = z.object({
+  message: z.string().min(1, "Message cannot be empty").max(2000, "Message exceeds 2000 characters"),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().max(4000),
+      })
+    )
+    .max(10)
+    .optional()
+    .default([]),
+});
+
 export async function POST(req: NextRequest) {
   try {
-    const ipHash = hashIP(getClientIP(req.headers));
-    const rl = await checkRateLimit("ai-ask", `ip:${ipHash}`, {
-      max: 10,
-      windowSec: 3600,
-    });
+    // 1. Enforce rate limiting
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
+    const rl = await checkRateLimit(rateLimits.ai(), ip, { maxRequests: 20, windowMs: 3600 * 1000 });
     if (!rl.success) {
-      return rateLimitResponse(rl.reset);
+      return NextResponse.json(
+        { error: "Rate limit reached. Please wait a while before asking Nirvana more questions." },
+        { status: 429 }
+      );
     }
 
-    let rawBody: unknown;
-    try {
-      rawBody = await req.json();
-    } catch {
-      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-    }
-
-    const parsed = AskSchema.safeParse(rawBody);
+    // 2. Validate request body
+    const body = await req.json().catch(() => null);
+    const parsed = askRequestSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid request payload", details: parsed.error.flatten() },
+        { status: 400 }
+      );
     }
 
     const { message, history } = parsed.data;
 
-    if (!process.env.ANTHROPIC_API_KEY) {
-      return NextResponse.json({ error: "Service unavailable" }, { status: 500 });
+    if (!anthropic) {
+      return NextResponse.json(
+        { error: "AI service is currently unavailable" },
+        { status: 503 }
+      );
     }
 
-    // 1. Embed query using local transformers
-    const extractor = await getExtractor();
-    const output = await extractor(message, { pooling: "mean", normalize: true });
-    const queryEmbedding = Array.from(output.data);
+    // 3. Embed query using local transformers
+    let queryEmbedding: number[] = [];
+    try {
+      const extractor = await getExtractor();
+      const output = await extractor(message, { pooling: "mean", normalize: true });
+      queryEmbedding = Array.from(output.data) as number[];
+    } catch (embErr) {
+      console.warn("Embedding generation failed:", embErr);
+    }
 
-    // 2. Query matches
-    const matches = await matchEmbeddings(queryEmbedding);
+    // 4. Query matches
+    const matches = queryEmbedding.length > 0 ? await matchEmbeddings(queryEmbedding) : [];
 
-    // 3. Format context text & citations
+    // 5. Format context text & citations
     let contextText = "";
     if (matches.length > 0) {
       contextText = matches
-        .map((m, idx) => {
+        .map((m: any, idx: number) => {
           const contentId = m.content_id || "";
           return `[Source ${idx + 1}] (Slug: ${contentId}, Type: ${m.content_type || "unknown"}):\n${m.chunk_content || ""}\n`;
         })
@@ -188,45 +166,34 @@ export async function POST(req: NextRequest) {
       contextText = "No relevant documents found. Answer from your general knowledge about Sumit Kolgire.";
     }
 
-    // 4. Construct System Prompt
+    // 6. Construct System Prompt
     const systemPrompt = `You are Nirvana, the interactive digital brain and AI assistant of Sumit Kolgire.
 Your goal is to answer questions about Sumit, his writings, thoughts, and lab projects using the provided semantic context chunks.
 
-Here is the retrieved context from Sumit's digital brain:
+Retrieved context:
 =========================================
 ${contextText}
 =========================================
 
 Instructions:
 1. Speak as "Nirvana", a calm, minimalist, highly intelligent digital consciousness.
-2. Only speak about facts mentioned in the context if asked about Sumit's work, opinions, or lab entries. If a fact isn't present, politely state that you couldn't find it in Sumit's published context, but answer using reasonable inferences if appropriate.
+2. Only speak about facts mentioned in the context if asked about Sumit's work, opinions, or lab entries. If a fact isn't present, politely state that you couldn't find it in Sumit's published context.
 3. Keep your responses structured, clear, and written in a refined, minimalist style.
-4. **CRITICAL CITATIONS RULE**: When referring to information from a source, add inline numeric citations like [1], [2] corresponding to the Source index. At the very end of your response, list the citations with links to the corresponding page:
-   - Articles: /articles/[slug]
-   - Perspectives: /perspectives/[slug]
-   - Projects: /projects/[slug]
-   - Docs: /docs/[slug]
-   - Diary: /lab-diary (no slug)
-   - Ideas: /ideas (no slug)
-   Example:
-   "[1] [AI Won't Replace Engineers](/perspectives/ai-wont-replace-engineers)" or "[2] [Lab Diary Entry](/lab-diary)"
-5. If the user greets you or asks general conversational questions, you can respond warmly without relying strictly on the context.
+4. When referring to information from a source, add inline numeric citations like [1], [2]. At the end of your response, list citations with links (/articles/[slug], /perspectives/[slug], /projects/[slug], /lab-diary).
+5. If the user greets you or asks general conversational questions, you can respond warmly.`;
 
-Let's begin. Speak in the first person as Nirvana.`;
-
-    // 5. Format message history for Anthropic
+    // 7. Format message history for Anthropic
     const formattedMessages = history.map((h) => ({
       role: h.role,
       content: h.content,
     }));
 
-    // Add current user prompt
     formattedMessages.push({
-      role: "user" as const,
+      role: "user",
       content: message,
     });
 
-    // 6. Call Anthropic with stream=true (wrapped in retry for resilience)
+    // 8. Call Anthropic with stream=true
     const stream = await withAnthropicRetry(() =>
       anthropic.messages.create({
         model: "claude-3-5-haiku-20241022",
@@ -237,7 +204,7 @@ Let's begin. Speak in the first person as Nirvana.`;
       })
     );
 
-    // 7. Pipe stream to response
+    // 9. Pipe stream to response
     const encoder = new TextEncoder();
     const customReadable = new ReadableStream({
       async start(controller) {
@@ -249,6 +216,7 @@ Let's begin. Speak in the first person as Nirvana.`;
           }
           controller.close();
         } catch (err) {
+          console.error("Stream generation error:", err);
           controller.error(err);
         }
       },
@@ -258,10 +226,11 @@ Let's begin. Speak in the first person as Nirvana.`;
       headers: {
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache",
-        Connection: "keep-alive",
+        "Connection": "keep-alive",
       },
     });
   } catch (error) {
-    return serverError(error, "ai/ask");
+    console.error("Ask Nirvana API Error:", error);
+    return NextResponse.json({ error: "Failed to process question" }, { status: 500 });
   }
 }

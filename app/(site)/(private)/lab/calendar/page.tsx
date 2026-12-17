@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { scheduledPosts } from "@/db/schema";
 import { redirect } from "next/navigation";
-import { checkOwner } from "@/lib/auth";
+import { checkOwner, resolveOwnerDbUserId } from "@/lib/auth";
 import CalendarClient from "./CalendarClient";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +12,12 @@ export default async function LabCalendarPage() {
     redirect(owner.status === 401 ? "/login" : "/");
   }
   const { supabase } = owner;
+
+  // 1. Resolve local user.id from our database
+  const userId = await resolveOwnerDbUserId(owner.user);
+  if (!userId) {
+    redirect("/login");
+  }
 
   // 2. Fetch active lab entries (diaries, research, ideas) keyed by auth uid
   const { data: entriesData } = await supabase

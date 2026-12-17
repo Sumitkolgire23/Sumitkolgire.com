@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { goals } from "@/db/schema";
 import { eq, desc, asc } from "drizzle-orm";
 import { redirect } from "next/navigation";
-import { checkOwner } from "@/lib/auth";
+import { checkOwner, resolveOwnerDbUserId } from "@/lib/auth";
 import GoalsClient from "./GoalsClient";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,11 @@ export default async function LabGoalsPage() {
     redirect(owner.status === 401 ? "/login" : "/");
   }
 
-  const userId = owner.user.id;
+  // 1. Resolve local user.id from our database
+  const userId = await resolveOwnerDbUserId(owner.user);
+  if (!userId) {
+    redirect("/login");
+  }
 
   // 2. Fetch all goals ordered by isCompleted ascending and createdAt descending
   const userGoals = await db

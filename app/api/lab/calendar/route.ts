@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { scheduledPosts } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { checkOwner, ownerDenied } from "@/lib/auth";
-import { serverError } from "@/lib/http";
+import { checkOwner, ownerDenied, resolveOwnerDbUserId } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +25,10 @@ export async function PATCH(request: NextRequest) {
     const dateVal = new Date(newDate);
 
     if (itemType === "scheduled") {
+      const userId = await resolveOwnerDbUserId(owner.user);
+      if (!userId) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
       const updated = await db
         .update(scheduledPosts)
         .set({ publishAt: dateVal })
@@ -44,12 +47,13 @@ export async function PATCH(request: NextRequest) {
 
       if (error) {
         console.error("[Calendar API Supabase Error]", error.message);
-        return serverError(error, "lab/calendar");
+        return NextResponse.json({ error: error.message }, { status: 500 });
       }
 
       return NextResponse.json(data);
     }
   } catch (error) {
-    return serverError(error, "lab/calendar");
+    console.error("[Calendar Reschedule Error]", error);
+    return NextResponse.json({ error: "Database error rescheduling item" }, { status: 500 });
   }
 }

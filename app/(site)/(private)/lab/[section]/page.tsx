@@ -1,13 +1,12 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { checkOwner } from "@/lib/auth";
-import { db } from "@/lib/db";
-import { pageViews } from "@/db/schema";
 import { createLabEntry, importResearchEntry } from "@/app/(site)/(private)/lab/actions";
 import { ResearchUploadZone } from "@/components/lab/ResearchUploadZone";
 import { IdeasKanbanView } from "@/components/lab/IdeasKanbanView";
 import { DiaryCalendarView } from "@/components/lab/DiaryCalendarView";
 import { BatchResourceImporter } from "@/components/lab/BatchResourceImporter";
+import { CollectionsView } from "@/components/lab/CollectionsView";
 
 /* Section metadata */
 const SECTION_META: Record<string, {
@@ -17,6 +16,7 @@ const SECTION_META: Record<string, {
   research:  { label: "Research",     type: "research",  filters: ["All","Research","Experiment"], emptyText: "No research notes yet." },
   ideas:     { label: "Ideas Wall",   type: "idea",      filters: ["All","Seed","Sprout","Ripe","Published"], emptyText: "No ideas yet. Plant a seed." },
   reading:   { label: "Reading List", type: "reference", filters: ["All","Reading","Done","Want to read"], emptyText: "Reading list is empty." },
+  collections: { label: "Collections", type: "collection", filters: ["All"], emptyText: "No collections yet." },
   published: { label: "Published",    type: "",          filters: ["All","Article","Note","Thread"], emptyText: "Nothing published yet.", isPublished: true },
 };
 
@@ -76,11 +76,9 @@ export default async function SectionFeedPage({
 
   /* ── PUBLISHED VIEW ─────────────────────────────────── */
   if (meta.isPublished) {
-    const viewData = await db
-      .select({ slug: pageViews.slug, count: pageViews.count })
-      .from(pageViews);
-    const viewsMap = new Map(viewData.map((v) => [v.slug, v.count]));
-    const totalViews = viewData.reduce((acc, row) => acc + (row.count || 0), 0);
+    const { data: viewData } = await supabase.from("page_views").select("slug, count");
+    const viewsMap = new Map(viewData?.map((v) => [v.slug, v.count]) || []);
+    const totalViews = viewData?.reduce((acc, row) => acc + (row.count || 0), 0) || 0;
 
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -147,6 +145,15 @@ export default async function SectionFeedPage({
             <div style={{ fontFamily: "var(--mono)", fontSize: 10, color: "var(--text3)", textAlign: "center", padding: "3rem 0" }}>{meta.emptyText}</div>
           )}
         </div>
+      </div>
+    );
+  }
+
+  /* ── COLLECTIONS ─────────────────────────────────────── */
+  if (section === "collections") {
+    return (
+      <div className="lab-main">
+        <CollectionsView />
       </div>
     );
   }

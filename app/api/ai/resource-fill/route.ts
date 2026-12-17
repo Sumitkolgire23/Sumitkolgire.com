@@ -1,83 +1,182 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { checkOwner, ownerDenied } from "@/lib/auth";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
-import { serverError } from "@/lib/http";
-import {
-  assertSafeUrl,
-  extractHtmlMetadata,
-  safeFetchHtml,
-  UnsafeUrlError,
-} from "@/lib/safe-fetch";
+import { checkRateLimit, rateLimits } from "@/lib/rate-limit";
+import { z } from "zod";
 
-const ResourceFillSchema = z.object({
-  url: z.string().trim().min(1).max(2000),
-});
-
-export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 // Initialize Anthropic client safely
 const apiKey = process.env.ANTHROPIC_API_KEY || "";
 const anthropic = apiKey ? new Anthropic({ apiKey }) : null;
 
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&mdash;/g, "—")
+    .replace(/&ndash;/g, "–")
+    .replace(/&lsquo;/g, "‘")
+    .replace(/&rsquo;/g, "’")
+    .replace(/&ldquo;/g, "“")
+    .replace(/&rdquo;/g, "”");
+}
+
+/**
+ * Validates that a URL is a public web destination, preventing SSRF attacks.
+ */
+export function isSafePublicUrl(urlString: string): boolean {
+  try {
+    const parsed = new URL(urlString);
+
+    // Protocol check: only http or https
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return false;
+    }
+
+    const hostname = parsed.hostname.toLowerCase();
+
+    // Block localhost, IP literals, link-local, and private addresses
+    if (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "0.0.0.0" ||
+      hostname === "::1" ||
+      hostname === "[::1]" ||
+      hostname.startsWith("[") ||
+      hostname.endsWith(".local") ||
+      hostname.endsWith(".internal")
+    ) {
+      return false;
+    }
+
+    // Check IPv4 private and link-local ranges
+    const ipv4Regex = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+    const ipMatch = hostname.match(ipv4Regex);
+    if (ipMatch) {
+      const b1 = parseInt(ipMatch[1], 10);
+      const b2 = parseInt(ipMatch[2], 10);
+
+      // 10.0.0.0/8
+      if (b1 === 10) return false;
+      // 172.16.0.0/12
+      if (b1 === 172 && b2 >= 16 && b2 <= 31) return false;
+      // 192.168.0.0/16
+      if (b1 === 192 && b2 === 168) return false;
+      // 127.0.0.0/8 (loopback)
+      if (b1 === 127) return false;
+      // 169.254.0.0/16 (cloud metadata / link-local)
+      if (b1 === 169 && b2 === 254) return false;
+      // 0.0.0.0/8
+      if (b1 === 0) return false;
+    }
+
+    // Only allow standard web ports
+    if (parsed.port && parsed.port !== "80" && parsed.port !== "443") {
+      return false;
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const requestSchema = z.object({
+  url: z.string().url("Must be a valid URL").max(2000),
+});
+
 export async function POST(req: NextRequest) {
+  // 1. Enforce OWNER authentication before try/catch
   const owner = await checkOwner();
   const denied = ownerDenied(owner);
   if (denied) return denied;
-  if (!owner.ok) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-  const rl = await checkRateLimit("ai-owner", `owner:${owner.user.id}`, {
-    max: 60,
-    windowSec: 3600,
-  });
-  if (!rl.success) return rateLimitResponse(rl.reset);
 
   try {
-    const rawBody: unknown = await req.json();
-    const parsed = ResourceFillSchema.safeParse(rawBody);
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
-    }
-    const { url } = parsed.data;
 
-    let parsedUrl: URL;
-    try {
-      parsedUrl = assertSafeUrl(url);
-    } catch {
-      return NextResponse.json({ error: "URL not allowed" }, { status: 400 });
+    // 2. Rate limit (20 req / hour)
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
+    const rl = await checkRateLimit(rateLimits.ai(), ip, { maxRequests: 20, windowMs: 3600 * 1000 });
+    if (!rl.success) {
+      return NextResponse.json(
+        { error: "Too many requests. Please wait before analyzing more URLs." },
+        { status: 429 }
+      );
     }
 
-    const domainName = parsedUrl.hostname.replace("www.", "");
+    // 3. Validate request body
+    const body = await req.json().catch(() => null);
+    const parsedBody = requestSchema.safeParse(body);
+    if (!parsedBody.success) {
+      return NextResponse.json(
+        { error: "Invalid request payload", details: parsedBody.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const { url } = parsedBody.data;
+
+    // 4. SSRF protection check
+    if (!isSafePublicUrl(url)) {
+      return NextResponse.json(
+        { error: "Invalid URL: Destination is not permitted for remote scraping." },
+        { status: 400 }
+      );
+    }
+
+    const parsedUrl = new URL(url);
+    const domainName = parsedUrl.hostname.replace(/^www\./, "");
     let title = "";
     let description = "";
 
-    // 1. Attempt to fetch and scrape the URL safely (SSRF-guarded)
+    // 5. Attempt to fetch metadata
     try {
-      const fetched = await safeFetchHtml(parsedUrl.toString());
-      if (fetched) {
-        const meta = extractHtmlMetadata(fetched.html);
-        title = meta.title;
-        description = meta.description;
+      const response = await fetch(url, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language": "en-US,en;q=0.5",
+        },
+        signal: AbortSignal.timeout(5000),
+      });
+
+      if (response.ok) {
+        // Read at most 100KB to prevent memory exhaustion
+        const html = await response.text();
+        const snippet = html.slice(0, 100000);
+
+        const titleMatch = snippet.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        if (titleMatch) {
+          title = decodeHtmlEntities(titleMatch[1].trim());
+        }
+
+        const descMatch =
+          snippet.match(/<meta[^>]+name=["']description["'][^>]+content=["']([\s\S]*?)["']/i) ||
+          snippet.match(/<meta[^>]+content=["']([\s\S]*?)["'][^>]+name=["']description["']/i) ||
+          snippet.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([\s\S]*?)["']/i) ||
+          snippet.match(/<meta[^>]+content=["']([\s\S]*?)["'][^>]+property=["']og:description["']/i);
+
+        if (descMatch) {
+          description = decodeHtmlEntities(descMatch[1].trim());
+        }
       }
     } catch (scrapeErr) {
-      if (scrapeErr instanceof UnsafeUrlError) {
-        return NextResponse.json({ error: "URL not allowed" }, { status: 400 });
-      }
-      console.warn("[resource-fill] Scraper failed", scrapeErr);
+      console.warn(`[resource-fill] Scraper failed for url: ${url}`, scrapeErr);
     }
 
     // Default title fallback if fetch failed or page had no title
     if (!title) {
-      // Create clean title from URL slug
       const pathSegments = parsedUrl.pathname.split("/").filter(Boolean);
       const lastSegment = pathSegments.pop() || domainName;
       title = lastSegment
         .replace(/[-_]/g, " ")
-        .replace(/\b\w/g, c => c.toUpperCase());
+        .replace(/\b\w/g, (c) => c.toUpperCase());
     }
 
-    // 2. Classify properties with fallback structures
+    // Fallback generator
     const generateFallbackResource = () => {
       const lowerUrl = url.toLowerCase();
       let resDomain = "Web";
@@ -105,24 +204,23 @@ export async function POST(req: NextRequest) {
         url,
         domain: resDomain,
         type: resType,
-        note: `Curated resource detailing concepts on ${domainName}.`
+        note: `Curated resource detailing concepts on ${domainName}.`,
       };
     };
 
     if (!anthropic) {
-      console.log("[resource-fill] Anthropic key missing, returning categorized regex fallback.");
       return NextResponse.json(generateFallbackResource());
     }
 
     try {
-      const systemPrompt = `You are Nirvana, Sumit's AI. Categorize this crawled web page into the wabi-sabi library structure.
-Return a valid JSON object matching the following TypeScript schema:
+      const systemPrompt = `You are Nirvana, Sumit's AI assistant. Categorize this web page into the wabi-sabi library structure.
+Return a valid JSON object matching the following schema:
 {
-  "note": string; // A Stoic, minimalist explanation of why this resource matters, under 18 words. Format: 'Nirvana recommends this because it defines...' or similar.
-  "domain": "AI" | "ML" | "Systems" | "Philosophy" | "Tools" | "Web" | "Research";
-  "type": "book" | "paper" | "tool" | "article";
+  "note": string, // A Stoic, minimalist explanation of why this resource matters, under 18 words.
+  "domain": "AI" | "ML" | "Systems" | "Philosophy" | "Tools" | "Web" | "Research",
+  "type": "book" | "paper" | "tool" | "article"
 }
-Return ONLY valid JSON and absolutely nothing else. No markdown wraps, no extra characters.`;
+Return ONLY valid JSON and absolutely nothing else.`;
 
       const response = await anthropic.messages.create({
         model: "claude-3-5-haiku-20241022",
@@ -132,9 +230,9 @@ Return ONLY valid JSON and absolutely nothing else. No markdown wraps, no extra 
         messages: [
           {
             role: "user",
-            content: `Categorize this resource:\nURL: ${url}\nTitle: ${title}\nDescription: ${description || "No description available"}`
-          }
-        ]
+            content: `Categorize this resource:\nURL: ${url}\nTitle: ${title}\nDescription: ${description || "No description available"}`,
+          },
+        ],
       });
 
       const textOutput = response.content[0].type === "text" ? response.content[0].text.trim() : "";
@@ -148,7 +246,7 @@ Return ONLY valid JSON and absolutely nothing else. No markdown wraps, no extra 
             url,
             domain: parsed.domain,
             type: parsed.type,
-            note: parsed.note
+            note: parsed.note,
           });
         }
       } catch (jsonErr) {
@@ -158,9 +256,9 @@ Return ONLY valid JSON and absolutely nothing else. No markdown wraps, no extra 
       console.warn("[resource-fill] Claude categorization failed:", apiErr);
     }
 
-    // Return fallback if Claude API failed or output was malformed
     return NextResponse.json(generateFallbackResource());
-  } catch (err: unknown) {
-    return serverError(err, "ai/resource-fill");
+  } catch (err) {
+    console.error("[resource-fill Error]", err);
+    return NextResponse.json({ error: "Failed to process resource URL" }, { status: 500 });
   }
 }

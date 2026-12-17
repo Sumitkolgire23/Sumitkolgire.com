@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { checkOwner, ownerDenied } from "@/lib/auth";
-import { serverError } from "@/lib/http";
 import { db } from "@/lib/db";
 import { contentEmbeddings, siteConfig } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
@@ -80,7 +79,7 @@ export async function GET() {
         status,
         message,
         timestamp: new Date().toISOString(),
-        sync: {
+        details: {
           lastSyncTime: lastSyncTime?.toISOString() ?? null,
           lastSyncStatus,
           latestItemEmbeddedAt: latestEmbeddingTime?.toISOString() ?? null,
@@ -89,6 +88,14 @@ export async function GET() {
       { status: 200 }
     );
   } catch (error) {
-    return serverError(error, "ai/embeddings/health");
+    console.error("[Embeddings Health Check Error]", error);
+    return NextResponse.json(
+      {
+        status: "error",
+        message: "Failed to perform embeddings health check due to database error",
+        error: error instanceof Error ? error.message : String(error),
+      },
+      { status: 503 }
+    );
   }
 }

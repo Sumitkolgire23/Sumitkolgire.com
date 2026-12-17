@@ -65,6 +65,12 @@ export default function RootLayout({
       lang="en"
       className={`${instrumentSerif.variable} ${GeistMono.variable} ${GeistSans.variable}`}
     >
+      <head>
+        <link rel="preconnect" href="https://*.supabase.co" />
+        <link rel="preconnect" href="https://cdn.sanity.io" />
+        <link rel="preconnect" href="https://res.cloudinary.com" />
+        <link rel="dns-prefetch" href="https://api.github.com" />
+      </head>
       <body className="antialiased" style={{ position: "relative" }}>
         <ServiceWorkerRegister />
         {/* Skip link — WCAG 2.4.1: bypass navigation for keyboard/screen reader users */}

@@ -1,34 +1,24 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
-import { z } from "zod";
+import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
-import { getClientIP, hashIP } from "@/lib/hash";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { hashIP } from "@/lib/hash";
+import { rateLimits, checkRateLimit } from "@/lib/rate-limit";
 
-const ReactionInput = z.object({
-  postSlug: z
-    .string()
-    .regex(/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/)
-    .max(120),
-  type: z.enum(["like", "idea", "fire"]),
-});
-
-export async function addReaction(postSlug: string, type: "like" | "idea" | "fire") {
+export async function addReaction(postSlug: string, type: 'like' | 'idea' | 'fire') {
   try {
-    const parsed = ReactionInput.safeParse({ postSlug, type });
-    if (!parsed.success) {
-      return { success: false };
-    }
-
+    const { headers } = await import("next/headers");
     const reqHeaders = await headers();
-    const ipHash = hashIP(getClientIP(reqHeaders));
 
-    // Rate limit: 10 reactions per IP per hour across all posts
-    const { success } = await checkRateLimit("reactions", `ip:${ipHash}`, {
-      max: 10,
-      windowSec: 3600,
-    });
+    const forwarded = reqHeaders.get("x-forwarded-for");
+    const realIp = reqHeaders.get("x-real-ip");
+    const ip = forwarded ? forwarded.split(",")[0].trim() : (realIp || "127.0.0.1");
+
+    const ipHash = hashIP(ip);
+
+    // Rate limit: 5 reactions per IP per hour across all posts
+    const limiter = rateLimits.reactions();
+    const { success } = await checkRateLimit(limiter, ipHash);
     if (!success) {
       return { success: false, error: "Too many reactions. Try again later." };
     }
@@ -37,8 +27,8 @@ export async function addReaction(postSlug: string, type: "like" | "idea" | "fir
     const supabase = await createClient(cookieStore);
 
     const { error } = await supabase.from("reactions").insert({
-      post_slug: parsed.data.postSlug,
-      type: parsed.data.type,
+      post_slug: postSlug,
+      type,
       ip_hash: ipHash,
     });
 

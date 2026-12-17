@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { workspaceDrafts } from "@/db/schema";
 import { eq, and, desc } from "drizzle-orm";
-import { checkOwner, ownerDenied } from "@/lib/auth";
-import { serverError } from "@/lib/http";
+import { checkOwner, ownerDenied, resolveOwnerDbUserId } from "@/lib/auth";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +28,10 @@ export async function GET(request: NextRequest) {
   if (!owner.ok) return ownerDenied(owner)!;
 
   try {
-    const userId = owner.user.id;
+    const userId = await resolveOwnerDbUserId(owner.user);
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
@@ -57,7 +59,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(drafts);
   } catch (error) {
-    return serverError(error, "lab/workspace:GET");
+    console.error("[Workspace GET Error]", error);
+    return NextResponse.json({ error: "Database error fetching drafts" }, { status: 500 });
   }
 }
 
@@ -67,13 +70,16 @@ export async function POST(request: NextRequest) {
   if (!owner.ok) return ownerDenied(owner)!;
 
   try {
-    const userId = owner.user.id;
+    const userId = await resolveOwnerDbUserId(owner.user);
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
     const body = await request.json().catch(() => null);
     const parsed = createDraftSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid payload", issues: parsed.error.flatten() },
+        { error: "Invalid payload", details: parsed.error.flatten() },
         { status: 400 }
       );
     }
@@ -94,7 +100,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(newDraft[0], { status: 201 });
   } catch (error) {
-    return serverError(error, "lab/workspace:POST");
+    console.error("[Workspace POST Error]", error);
+    return NextResponse.json({ error: "Database error creating draft" }, { status: 500 });
   }
 }
 
@@ -104,13 +111,16 @@ export async function PATCH(request: NextRequest) {
   if (!owner.ok) return ownerDenied(owner)!;
 
   try {
-    const userId = owner.user.id;
+    const userId = await resolveOwnerDbUserId(owner.user);
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
     const body = await request.json().catch(() => null);
     const parsed = patchDraftSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid payload", issues: parsed.error.flatten() },
+        { error: "Invalid payload", details: parsed.error.flatten() },
         { status: 400 }
       );
     }
@@ -138,7 +148,8 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json(updated[0]);
   } catch (error) {
-    return serverError(error, "lab/workspace:PATCH");
+    console.error("[Workspace PATCH Error]", error);
+    return NextResponse.json({ error: "Database error updating draft" }, { status: 500 });
   }
 }
 
@@ -148,7 +159,10 @@ export async function DELETE(request: NextRequest) {
   if (!owner.ok) return ownerDenied(owner)!;
 
   try {
-    const userId = owner.user.id;
+    const userId = await resolveOwnerDbUserId(owner.user);
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
@@ -169,6 +183,7 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true, id });
   } catch (error) {
-    return serverError(error, "lab/workspace:DELETE");
+    console.error("[Workspace DELETE Error]", error);
+    return NextResponse.json({ error: "Database error deleting draft" }, { status: 500 });
   }
 }

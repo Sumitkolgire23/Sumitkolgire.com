@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
-const { mockCheckOwner, mockSupabaseChain, mockDbChain } = vi.hoisted(() => {
+const { mockCheckOwner, mockResolveOwnerDbUserId, mockSupabaseChain, mockDbChain } = vi.hoisted(() => {
   const mockCheckOwner = vi.fn();
+  const mockResolveOwnerDbUserId = vi.fn().mockResolvedValue("11111111-1111-4111-8111-111111111111");
 
   const supabaseQueryResult = {
     data: [{ id: "22222222-2222-4222-8222-222222222222", tags: ["seed"], created_at: "2026-01-01T00:00:00Z" }],
@@ -64,7 +65,7 @@ const { mockCheckOwner, mockSupabaseChain, mockDbChain } = vi.hoisted(() => {
   mockDbChain.set.mockReturnValue(mockDbChain);
   mockDbChain.delete.mockReturnValue(mockDbChain);
 
-  return { mockCheckOwner, mockSupabaseChain, mockDbChain };
+  return { mockCheckOwner, mockResolveOwnerDbUserId, mockSupabaseChain, mockDbChain };
 });
 
 vi.mock("@/lib/auth", async () => {
@@ -72,6 +73,7 @@ vi.mock("@/lib/auth", async () => {
   return {
     ...actual,
     checkOwner: mockCheckOwner,
+    resolveOwnerDbUserId: mockResolveOwnerDbUserId,
   };
 });
 
@@ -79,13 +81,17 @@ vi.mock("@/lib/db", () => ({
   db: mockDbChain,
 }));
 
-vi.mock("@/lib/rate-limit", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/rate-limit")>("@/lib/rate-limit");
-  return {
-    ...actual,
-    checkRateLimit: vi.fn().mockResolvedValue({ success: true, remaining: 10, reset: Date.now() + 60000 }),
-  };
-});
+vi.mock("@/lib/rate-limit", () => ({
+  rateLimits: {
+    ai: () => null,
+    reactions: () => null,
+    login: () => null,
+    subscribe: () => null,
+    views: () => null,
+    stats: () => null,
+  },
+  checkRateLimit: vi.fn().mockResolvedValue({ success: true, remaining: 10, reset: Date.now() + 60000 }),
+}));
 
 vi.mock("@/lib/velite", () => ({
   getAllTags: () => ["ai", "systems", "philosophy"],
@@ -99,17 +105,6 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
-vi.mock("@/lib/safe-fetch", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/safe-fetch")>("@/lib/safe-fetch");
-  return {
-    ...actual,
-    safeFetchHtml: vi.fn().mockResolvedValue({
-      finalUrl: "https://example.com",
-      html: "<title>Example</title>",
-    }),
-  };
-});
-
 import { PUBLIC_CONFIG_KEYS } from "@/app/api/site/config/route";
 import { POST as assistPost } from "@/app/api/ai/assist/route";
 import { POST as autotagPost } from "@/app/api/ai/autotag/route";
@@ -118,6 +113,11 @@ import { POST as diarySummaryPost } from "@/app/api/ai/diary-summary/route";
 import { POST as resourceFillPost } from "@/app/api/ai/resource-fill/route";
 import { POST as readingTimePost } from "@/app/api/ai/reading-time/route";
 import { GET as embeddingsHealthGet } from "@/app/api/ai/embeddings/health/route";
+import {
+  GET as collectionsGet,
+  POST as collectionsPost,
+  DELETE as collectionsDelete,
+} from "@/app/api/lab/collections/route";
 import {
   GET as goalsGet,
   POST as goalsPost,
@@ -231,7 +231,7 @@ const OWNER_ROUTE_CASES: RouteCase[] = [
       readingTimePost(
         new NextRequest("http://localhost/api/ai/reading-time", {
           method: "POST",
-          body: JSON.stringify({ wordCount: 400 }),
+          body: JSON.stringify({ content: "Hello world writing sample." }),
           headers: { "content-type": "application/json" },
         })
       ),
@@ -240,6 +240,33 @@ const OWNER_ROUTE_CASES: RouteCase[] = [
   {
     name: "GET /api/ai/embeddings/health",
     call: () => embeddingsHealthGet(),
+    successStatuses: [200],
+  },
+  {
+    name: "GET /api/lab/collections",
+    call: () => collectionsGet(),
+    successStatuses: [200],
+  },
+  {
+    name: "POST /api/lab/collections",
+    call: () =>
+      collectionsPost(
+        new NextRequest("http://localhost/api/lab/collections", {
+          method: "POST",
+          body: JSON.stringify({ name: "Reading", description: "Books" }),
+          headers: { "content-type": "application/json" },
+        })
+      ),
+    successStatuses: [201],
+  },
+  {
+    name: "DELETE /api/lab/collections",
+    call: () =>
+      collectionsDelete(
+        new NextRequest(`http://localhost/api/lab/collections?id=${VALID_UUID}`, {
+          method: "DELETE",
+        })
+      ),
     successStatuses: [200],
   },
   {
@@ -466,13 +493,10 @@ describe("Configuration & Access Control Logic", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
-        new Response(
-          '<html><head><title>Example</title></head><body><h1 class="title"><span>Title:</span>Test Paper</h1></body></html>',
-          {
-            status: 200,
-            headers: { "content-type": "text/html" },
-          }
-        )
+        new Response('<html><head><title>Example</title></head><body><h1 class="title"><span>Title:</span>Test Paper</h1></body></html>', {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        })
       )
     );
   });

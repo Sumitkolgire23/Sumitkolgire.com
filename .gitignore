@@ -58,3 +58,9 @@ Documentation/
 
 *storybook.log
 storybook-static
+
+# audit backups & reports
+package-lock.json.audit-backup
+package-lock.json.pre-audit-fix
+audit-report.json
+production-audit.json

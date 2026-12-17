@@ -1,51 +1,58 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { checkOwner, ownerDenied } from "@/lib/auth";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
-import { serverError } from "@/lib/http";
+import { checkRateLimit, rateLimits } from "@/lib/rate-limit";
+import { z } from "zod";
 
-const AssistSchema = z
-  .object({
-    content: z.string().max(20000).optional(),
-    outline: z.string().max(5000).optional(),
-    request: z.string().max(500).optional(),
-  })
-  .refine((d) => Boolean(d.content?.trim() || d.request?.trim()), {
-    message: "Missing content or request",
-  });
+export const dynamic = "force-dynamic";
 
-// Initialize Anthropic client safely
 const apiKey = process.env.ANTHROPIC_API_KEY || "";
 const anthropic = apiKey ? new Anthropic({ apiKey }) : null;
 
+const assistSchema = z.object({
+  content: z.string().max(50000).optional(),
+  outline: z.string().max(10000).optional(),
+  request: z.string().max(2000).optional(),
+});
+
 export async function POST(req: NextRequest) {
+  // 1. Enforce OWNER authentication before try/catch
   const owner = await checkOwner();
   const denied = ownerDenied(owner);
   if (denied) return denied;
-  if (!owner.ok) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
-  const rl = await checkRateLimit("ai-owner", `owner:${owner.user.id}`, {
-    max: 60,
-    windowSec: 3600,
-  });
-  if (!rl.success) return rateLimitResponse(rl.reset);
 
   try {
-    const rawBody: unknown = await req.json();
-    const parsed = AssistSchema.safeParse(rawBody);
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+
+    // 2. Rate limiting
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "127.0.0.1";
+    const rl = await checkRateLimit(rateLimits.ai(), ip, { maxRequests: 30, windowMs: 3600 * 1000 });
+    if (!rl.success) {
+      return NextResponse.json({ error: "Too many requests. Please wait." }, { status: 429 });
     }
+
+    // 3. Payload validation
+    const body = await req.json().catch(() => null);
+    const parsed = assistSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid payload", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
     const { content, outline, request } = parsed.data;
 
+    if (!content && !request) {
+      return NextResponse.json({ error: "Missing content or request in request body" }, { status: 400 });
+    }
+
+    const wordCount = (content || "").split(/\s+/).filter(Boolean).length;
     const fallbackResponse = `### Nirvana Editor Assistant (Offline Mode)
 - **Style Review**: Aim for a wabi-sabi structure — simple, flawed, yet complete.
 - **Outline Tip**: Focus on establishing a clear Stoic limit early, followed by systems diagrams.
-- **Content Check**: Your text has a word count of ${(content || "").split(/\s+/).length} words. Ensure paragraph lengths average 40-70 words to maintain reading focus.`;
+- **Content Check**: Your text has a word count of ${wordCount} words. Ensure paragraph lengths average 40-70 words to maintain reading focus.`;
 
     if (!anthropic) {
-      console.log("[assist] Anthropic key missing, returning offline markdown template.");
       return NextResponse.json({ suggestion: fallbackResponse });
     }
 
@@ -65,9 +72,9 @@ export async function POST(req: NextRequest) {
         messages: [
           {
             role: "user",
-            content: prompt
-          }
-        ]
+            content: prompt,
+          },
+        ],
       });
 
       const text = response.content[0].type === "text" ? response.content[0].text.trim() : "";
@@ -76,7 +83,8 @@ export async function POST(req: NextRequest) {
       console.warn("[assist] Claude API request failed:", apiErr);
       return NextResponse.json({ suggestion: fallbackResponse });
     }
-  } catch (err: unknown) {
-    return serverError(err, "ai/assist");
+  } catch (err) {
+    console.error("Assist API error:", err);
+    return NextResponse.json({ error: "Failed to generate suggestions" }, { status: 500 });
   }
 }

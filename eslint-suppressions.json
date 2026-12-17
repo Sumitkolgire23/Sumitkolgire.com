@@ -62,6 +62,16 @@
       "count": 1
     }
   },
+  "app/api/ai/ask/route.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 7
+    }
+  },
+  "app/api/ai/feedback/route.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
   "app/api/github/commits/route.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -70,6 +80,21 @@
   "app/api/graph/route.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
+    }
+  },
+  "app/api/graph/similarity/route.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "app/api/publish/route.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "app/api/search/semantic/route.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
     }
   },
   "app/error.tsx": {
@@ -125,6 +150,14 @@
   },
   "components/lab/BatchResourceImporter.tsx": {
     "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "components/lab/CollectionsView.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    },
+    "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
@@ -248,9 +281,119 @@
       "count": 1
     }
   },
+  "lib/rate-limit.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
   "lib/semantic.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
+    }
+  },
+  "scratch/check_all_tags.js": {
+    "@typescript-eslint/no-require-imports": {
+      "count": 2
+    }
+  },
+  "scratch/check_tags.js": {
+    "@typescript-eslint/no-require-imports": {
+      "count": 2
+    }
+  },
+  "scratch/count_tags.js": {
+    "@typescript-eslint/no-require-imports": {
+      "count": 2
+    }
+  },
+  "scratch/find-region.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/parse_tags.js": {
+    "@typescript-eslint/no-require-imports": {
+      "count": 2
+    }
+  },
+  "scratch/print-headers.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/print-region-errors.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/print-scores.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "scratch/run-migrations.js": {
+    "@typescript-eslint/no-require-imports": {
+      "count": 5
+    }
+  },
+  "scratch/test-api.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/test-db-direct.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/test-db-query.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/test-db.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/test-embedding.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/test-ipv6-arrays.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/test-ipv6-connection.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/test-ipv6-options.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/test-ipv6.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/test-pooler-options.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/test-semantic-search.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "scratch/test-supabase-rest.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
     }
   },
   "scripts/check-bundle-size.js": {
@@ -261,6 +404,14 @@
   "scripts/generate-embeddings.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
+    }
+  },
+  "stories/CurrentlyBuilding.stories.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    },
+    "react/display-name": {
+      "count": 1
     }
   },
   "stories/Page.tsx": {

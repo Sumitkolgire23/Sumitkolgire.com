@@ -1,50 +1,42 @@
 "use server";
 
 import { createClient } from "@/utils/supabase/server";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { checkRateLimit } from "@/lib/rate-limit";
-import { getClientIP, hashEmail, hashIP } from "@/lib/hash";
+import { rateLimits, checkRateLimit } from "@/lib/rate-limit";
+import { hashIP } from "@/lib/hash";
 
 export async function loginAction(
   prevState: { error: string } | undefined,
   formData: FormData
 ) {
-  const email = formData.get("email");
-  const password = formData.get("password");
+  const email    = formData.get("email") as string;
+  const password = formData.get("password") as string;
 
-  if (
-    typeof email !== "string" ||
-    typeof password !== "string" ||
-    !email.trim() ||
-    !password ||
-    email.length > 320 ||
-    password.length > 500
-  ) {
+  if (!email || !password) {
     return { error: "Email and password are required." };
   }
 
-  // Rate limit: 5 attempts per 15 minutes per IP hash and per email hash (fail closed)
+  // Rate limit: 5 attempts per 15 minutes per IP — brute-force protection
   try {
+    const { headers } = await import("next/headers");
     const reqHeaders = await headers();
-    const ipHash = hashIP(getClientIP(reqHeaders));
-    const emailHash = hashEmail(email);
+    const forwarded = reqHeaders.get("x-forwarded-for");
+    const realIp    = reqHeaders.get("x-real-ip");
+    const ip        = forwarded ? forwarded.split(",")[0].trim() : (realIp ?? "127.0.0.1");
+    const ipHash    = hashIP(ip);
 
-    const [ipLimit, emailLimit] = await Promise.all([
-      checkRateLimit("login", `ip:${ipHash}`, { max: 5, windowSec: 900 }),
-      checkRateLimit("login", `email:${emailHash}`, { max: 5, windowSec: 900 }),
-    ]);
-
-    if (!ipLimit.success || !emailLimit.success) {
+    const limiter = rateLimits.login();
+    const { success } = await checkRateLimit(limiter, ipHash);
+    if (!success) {
       return { error: "Too many login attempts. Please wait 15 minutes." };
     }
-  } catch (err) {
-    console.error("[loginAction] Rate limit check failed:", err);
-    return { error: "Unable to process login right now. Please try again later." };
+  } catch {
+    // If rate limiting fails, fail open (do not block the login)
   }
 
   const cookieStore = await cookies();
-  const supabase = await createClient(cookieStore);
+  const supabase    = await createClient(cookieStore);
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 

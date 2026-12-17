@@ -15,6 +15,8 @@ const SECTIONS = [
     icon: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="6.5" cy="6.5" r="3.5"/><path d="M9.5 9.5L13 13"/></svg> },
   { href: "/lab/reading",   label: "Reading List", badge: "21",  badgeSeal: false,
     icon: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M2 3h5v10L8 12l1 1V3h5v10l-6 1-6-1V3z"/></svg> },
+  { href: "/lab/collections", label: "Collections",  badge: "db",  badgeSeal: false,
+    icon: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M2 4.5A1.5 1.5 0 013.5 3h3.086a1.5 1.5 0 011.06.44l1.172 1.172a1.5 1.5 0 001.06.44H12.5A1.5 1.5 0 0114 6.5v5a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5v-7z"/></svg> },
   { href: "/lab/published", label: "Published",    badge: "3",   badgeSeal: true,
     icon: <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 8l5-5 5 5M8 3v10"/></svg> },
 ];

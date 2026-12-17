@@ -2,17 +2,28 @@ import { type NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { scheduledPosts, auditLog } from "@/db/schema";
 import { lte, eq, and } from "drizzle-orm";
-import { isValidCronRequest } from "@/lib/cron-auth";
-import { serverError } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
-  if (!isValidCronRequest(request)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   try {
+    const cronSecret = process.env.CRON_SECRET;
+    if (!cronSecret) {
+      console.error("[Publish API] CRON_SECRET environment variable is not configured.");
+      return NextResponse.json(
+        { error: "Configuration Error: CRON_SECRET is missing" },
+        { status: 500 }
+      );
+    }
+
+    const authHeader = request.headers.get("authorization");
+    if (authHeader !== `Bearer ${cronSecret}`) {
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
     const now = new Date();
 
     // 1. Query scheduled posts that are pending and due/overdue for publication
@@ -38,11 +49,13 @@ export async function POST(request: NextRequest) {
     // 2. Perform updates and audit logging inside a transaction
     await db.transaction(async (tx) => {
       for (const post of postsToPublish) {
+        // Update scheduled post status to 'published'
         await tx
           .update(scheduledPosts)
           .set({ status: "published" })
           .where(eq(scheduledPosts.id, post.id));
 
+        // Insert log entry into auditLog
         await tx.insert(auditLog).values({
           action: "PUBLISHED_POST",
           target: post.sanityDocId,
@@ -65,7 +78,11 @@ export async function POST(request: NextRequest) {
       },
       { status: 200 }
     );
-  } catch (error) {
-    return serverError(error, "publish");
+  } catch (error: any) {
+    console.error("[Publish API Error]", error);
+    return NextResponse.json(
+      { error: "Failed to publish scheduled posts", details: error.message || error },
+      { status: 500 }
+    );
   }
 }

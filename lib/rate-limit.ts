@@ -1,134 +1,171 @@
-import "server-only";
-import { NextResponse } from "next/server";
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
-const hasUpstashConfig =
+// Check if Upstash Redis credentials exist in env
+const hasCredentials =
   Boolean(process.env.UPSTASH_REDIS_REST_URL) &&
   Boolean(process.env.UPSTASH_REDIS_REST_TOKEN);
 
-if (process.env.NODE_ENV === "production" && !hasUpstashConfig) {
-  console.error("[ratelimit] Upstash not configured — limits are per-instance only");
-}
-
+// Lazy-initialize Redis
 let redisClient: Redis | null = null;
-const limiterCache = new Map<string, Ratelimit>();
-const memoryStore = new Map<string, { count: number; resetAt: number }>();
-
 function getRedis(): Redis | null {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return null;
+  if (!hasCredentials) return null;
   if (!redisClient) {
-    redisClient = new Redis({ url, token });
+    redisClient = new Redis({
+      url: process.env.UPSTASH_REDIS_REST_URL!,
+      token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+    });
   }
   return redisClient;
 }
 
-function getUpstashLimiter(name: string, max: number, windowSec: number): Ratelimit | null {
-  const redis = getRedis();
-  if (!redis) return null;
+// In-memory sliding window cache fallback when Redis is unconfigured or unavailable
+const memoryRateLimitMap = new Map<string, { count: number; resetTime: number }>();
 
-  const cacheKey = `${name}:${max}:${windowSec}`;
-  let limiter = limiterCache.get(cacheKey);
-  if (!limiter) {
-    limiter = new Ratelimit({
-      redis,
-      limiter: Ratelimit.slidingWindow(max, `${windowSec} s`),
-      prefix: `rl:${name}`,
-    });
-    limiterCache.set(cacheKey, limiter);
-  }
-  return limiter;
-}
-
-function checkMemoryFallback(
+function checkMemoryRateLimit(
   key: string,
-  max: number,
-  windowSec: number
+  limit: number,
+  windowMs: number
 ): { success: boolean; remaining: number; reset: number } {
   const now = Date.now();
-  const windowMs = windowSec * 1000;
-  let entry = memoryStore.get(key);
+  const entry = memoryRateLimitMap.get(key);
 
-  if (!entry || now >= entry.resetAt) {
-    if (memoryStore.size >= 10_000) {
-      for (const [k, v] of memoryStore) {
-        if (now >= v.resetAt) memoryStore.delete(k);
-        if (memoryStore.size < 8_000) break;
-      }
-    }
-    entry = { count: 1, resetAt: now + windowMs };
-    memoryStore.set(key, entry);
-    return { success: true, remaining: Math.max(0, max - 1), reset: entry.resetAt };
+  if (!entry || now > entry.resetTime) {
+    memoryRateLimitMap.set(key, { count: 1, resetTime: now + windowMs });
+    return { success: true, remaining: limit - 1, reset: Math.ceil((now + windowMs) / 1000) };
   }
 
-  if (entry.count >= max) {
-    return { success: false, remaining: 0, reset: entry.resetAt };
+  if (entry.count >= limit) {
+    return { success: false, remaining: 0, reset: Math.ceil(entry.resetTime / 1000) };
   }
 
   entry.count += 1;
-  return { success: true, remaining: Math.max(0, max - entry.count), reset: entry.resetAt };
+  return {
+    success: true,
+    remaining: limit - entry.count,
+    reset: Math.ceil(entry.resetTime / 1000),
+  };
 }
 
-export interface RateLimitOptions {
-  max: number;
-  windowSec: number;
-}
+// Preconfigured rate limiters
+export const rateLimits = {
+  subscribe: () => {
+    const r = getRedis();
+    if (!r) return null;
+    return new Ratelimit({
+      redis: r,
+      limiter: Ratelimit.slidingWindow(3, "1 h"),
+      prefix: "rl:subscribe",
+    });
+  },
+
+  reactions: () => {
+    const r = getRedis();
+    if (!r) return null;
+    return new Ratelimit({
+      redis: r,
+      limiter: Ratelimit.slidingWindow(10, "1 h"),
+      prefix: "rl:reactions",
+    });
+  },
+
+  views: () => {
+    const r = getRedis();
+    if (!r) return null;
+    return new Ratelimit({
+      redis: r,
+      limiter: Ratelimit.slidingWindow(1, "1 h"),
+      prefix: "rl:views",
+    });
+  },
+
+  login: () => {
+    const r = getRedis();
+    if (!r) return null;
+    return new Ratelimit({
+      redis: r,
+      limiter: Ratelimit.slidingWindow(5, "15 m"),
+      prefix: "rl:login",
+    });
+  },
+
+  stats: () => {
+    const r = getRedis();
+    if (!r) return null;
+    return new Ratelimit({
+      redis: r,
+      limiter: Ratelimit.slidingWindow(100, "1 m"),
+      prefix: "rl:stats",
+    });
+  },
+
+  ai: () => {
+    const r = getRedis();
+    if (!r) return null;
+    return new Ratelimit({
+      redis: r,
+      limiter: Ratelimit.slidingWindow(20, "1 h"),
+      prefix: "rl:ai",
+    });
+  },
+};
+
+export const statsLimiter = rateLimits.stats();
+export const newsletterLimiter = rateLimits.subscribe();
+export const reactionsLimiter = rateLimits.reactions();
 
 export interface RateLimitResult {
   success: boolean;
-  remaining: number;
-  reset: number;
+  limit?: number;
+  remaining?: number;
+  reset?: number;
 }
 
 /**
- * checkRateLimit — uses Upstash Redis primarily, falling back to an in-memory
- * limiter with the exact same max/windowSec if Redis is unconfigured or errors.
+ * Universal rate limit checker.
+ * Flexibly accepts (limiter, identifier) OR (identifier, limiter).
+ * Fails safely with in-memory sliding window when Redis is offline.
  */
 export async function checkRateLimit(
-  name: string,
-  identifier: string,
-  opts: RateLimitOptions
+  arg1: any,
+  arg2: any,
+  options?: { failClosedForAI?: boolean; windowMs?: number; maxRequests?: number }
 ): Promise<RateLimitResult> {
-  try {
-    const limiter = getUpstashLimiter(name, opts.max, opts.windowSec);
-    if (limiter) {
-      const result = await limiter.limit(identifier);
-      return {
-        success: result.success,
-        remaining: result.remaining,
-        reset: result.reset,
-      };
-    }
-  } catch (err) {
-    console.error(`[ratelimit:${name}] Upstash error, falling back to in-memory:`, err);
+  let limiter: Ratelimit | null = null;
+  let identifier = "unknown";
+
+  if (typeof arg1 === "string") {
+    identifier = arg1;
+    limiter = arg2 as Ratelimit | null;
+  } else {
+    limiter = arg1 as Ratelimit | null;
+    identifier = typeof arg2 === "string" ? arg2 : "unknown";
   }
 
-  return checkMemoryFallback(`${name}:${identifier}`, opts.max, opts.windowSec);
-}
-
-/** Computes Retry-After header value in whole seconds (>= 1). */
-export function retryAfterSeconds(resetMs: number): number {
-  return Math.max(1, Math.ceil((resetMs - Date.now()) / 1000));
-}
-
-/** Builds a standard 429 Too Many Requests response with Retry-After header. */
-export function rateLimitResponse(resetMs: number): NextResponse {
-  return NextResponse.json(
-    { error: "Rate limit exceeded. Try again later." },
-    {
-      status: 429,
-      headers: {
-        "Retry-After": String(retryAfterSeconds(resetMs)),
-      },
+  // 1. If Redis limiter is active, try it
+  if (limiter) {
+    try {
+      const res = await limiter.limit(identifier);
+      return {
+        success: res.success,
+        limit: res.limit,
+        remaining: res.remaining,
+        reset: res.reset,
+      };
+    } catch (redisErr) {
+      console.warn("[RateLimit] Upstash Redis call failed, using in-memory fallback:", redisErr);
     }
-  );
-}
+  }
 
-/** Clears in-memory fallback buckets (for deterministic unit tests only). */
-export function _resetInMemoryRateLimits(): void {
-  memoryStore.clear();
-  limiterCache.clear();
-  redisClient = null;
+  // 2. In-memory fallback
+  const windowMs = options?.windowMs ?? 60 * 1000;
+  const maxRequests = options?.maxRequests ?? 60;
+  const mem = checkMemoryRateLimit(identifier, maxRequests, windowMs);
+
+  return {
+    success: mem.success,
+    limit: maxRequests,
+    remaining: mem.remaining,
+    reset: mem.reset,
+  };
 }

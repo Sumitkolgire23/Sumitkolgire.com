@@ -32,8 +32,9 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  /* Guard all /lab routes — redirect unauthenticated users to /login */
-  const isProtected = request.nextUrl.pathname.startsWith("/lab");
+  /* Guard all /lab and /ideas routes — redirect unauthenticated users to /login */
+  const pathname = request.nextUrl.pathname;
+  const isProtected = pathname.startsWith("/lab") || pathname.startsWith("/ideas");
 
   if (!user && isProtected) {
     const url = request.nextUrl.clone();
