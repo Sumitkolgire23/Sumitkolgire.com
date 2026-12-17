@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import fs from "fs";
 import path from "path";
-import { getArticles, getPerspectives, getProjects, getDocs } from "@/lib/velite";
+import { getArticles, getPerspectives, getProjects, getDocs, getPapers } from "@/lib/velite";
 import { getClientIP, hashIP } from "@/lib/hash";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { serverError } from "@/lib/http";
@@ -111,6 +111,7 @@ export async function GET(req: NextRequest) {
     getPerspectives().forEach((p) => docMap.set(p.id, { title: p.title, url: `/perspectives/${p.slug}` }));
     getProjects().forEach((p) => docMap.set(p.id, { title: p.title, url: `/projects/${p.slug}` }));
     getDocs().forEach((d) => docMap.set(d.id, { title: d.title, url: `/docs/${d.slug}` }));
+    getPapers().forEach((p) => docMap.set(p.id, { title: p.title, url: `/research/${p.slug}` }));
 
     const formattedResults = results
       .map((r) => {

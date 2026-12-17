@@ -37,11 +37,6 @@
       "count": 1
     }
   },
-  "app/(site)/(public)/docs/[slug]/page.tsx": {
-    "@next/next/no-html-link-for-pages": {
-      "count": 1
-    }
-  },
   "app/(site)/(public)/docs/page.tsx": {
     "react/no-unescaped-entities": {
       "count": 1
@@ -52,19 +47,9 @@
       "count": 1
     }
   },
-  "app/(site)/(public)/tags/[tag]/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "app/api/github/commits/route.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    }
-  },
-  "app/api/graph/route.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
     }
   },
   "app/error.tsx": {

@@ -5,6 +5,8 @@ import { getProjectBySlug, getProjects, getPaperBySlug } from "@/lib/velite";
 import { MDXContent } from "@/components/mdx-content";
 import { TableOfContents } from "@/components/wabi/TableOfContents";
 import { ReactionBar } from "@/components/wabi/ReactionBar";
+import { PROFILE } from "@/content/data/profile";
+
 export function generateStaticParams() {
   return getProjects().map((p) => ({ slug: p.slug }));
 }
@@ -13,7 +15,20 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const project = getProjectBySlug(slug);
   if (!project) return { title: "Not Found" };
-  return { title: project.title, description: project.excerpt };
+  return {
+    title: project.title,
+    description: project.excerpt,
+    alternates: {
+      canonical: `/projects/${project.slug}`,
+    },
+    openGraph: {
+      title: project.title,
+      description: project.excerpt,
+      type: "article",
+      publishedTime: project.date,
+      url: `/projects/${project.slug}`,
+    },
+  };
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -28,9 +43,46 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const project = getProjectBySlug(slug);
   if (!project) notFound();
   const relatedPaper = project.paper ? getPaperBySlug(project.paper) : undefined;
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://sumitkolgire.com";
+
+  const projectJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: project.title,
+    description: project.excerpt,
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "Web",
+    url: project.liveUrl ?? `${siteUrl}/projects/${project.slug}`,
+    ...(project.githubUrl ? { codeRepository: project.githubUrl } : {}),
+    author: {
+      "@type": "Person",
+      name: PROFILE.identity.name,
+      url: `${siteUrl}/about`,
+    },
+    datePublished: project.date,
+    keywords: [...project.tags, ...project.stack].join(", "),
+  };
+
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+      { "@type": "ListItem", position: 2, name: "Projects", item: `${siteUrl}/projects` },
+      { "@type": "ListItem", position: 3, name: project.title, item: `${siteUrl}/projects/${project.slug}` },
+    ],
+  };
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(projectJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <div 
         className="reader-grid" 
         style={{ 

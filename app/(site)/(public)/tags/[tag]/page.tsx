@@ -36,9 +36,9 @@ export default async function TagPage({
   params: Promise<{ tag: string }>;
 }) {
   const { tag } = await params;
-  const { articles, perspectives, projects, docs } = getContentByTag(tag);
+  const { articles, perspectives, projects, docs, papers } = getContentByTag(tag);
 
-  const total = articles.length + perspectives.length + projects.length + docs.length;
+  const total = articles.length + perspectives.length + projects.length + docs.length + papers.length;
 
   const sections: ContentSection[] = [
     {
@@ -49,7 +49,7 @@ export default async function TagPage({
         title: a.title,
         excerpt: a.excerpt,
         date: a.date,
-        href: `/articles/${a.slug.split("/").pop()}`,
+        href: `/articles/${a.slug}`,
       })),
     },
     {
@@ -58,9 +58,9 @@ export default async function TagPage({
       items: perspectives.map((p) => ({
         slug: p.slug,
         title: p.title,
-        excerpt: (p as any).stance ?? p.excerpt,
+        excerpt: (p as { stance?: string }).stance ?? p.excerpt,
         date: p.date,
-        href: `/perspectives/${p.slug.split("/").pop()}`,
+        href: `/perspectives/${p.slug}`,
       })),
     },
     {
@@ -71,7 +71,18 @@ export default async function TagPage({
         title: p.title,
         excerpt: p.excerpt,
         date: p.date,
-        href: `/projects/${p.slug.split("/").pop()}`,
+        href: `/projects/${p.slug}`,
+      })),
+    },
+    {
+      label: "Research",
+      color: "#a78bfa",
+      items: papers.map((p) => ({
+        slug: p.slug,
+        title: p.title,
+        excerpt: p.abstract.slice(0, 180) + (p.abstract.length > 180 ? "…" : ""),
+        date: p.date,
+        href: `/research/${p.slug}`,
       })),
     },
     {
@@ -81,7 +92,7 @@ export default async function TagPage({
         slug: d.slug,
         title: d.title,
         excerpt: d.excerpt,
-        href: `/docs/${d.slug.split("/").pop()}`,
+        href: `/docs/${d.slug}`,
       })),
     },
   ].filter((s) => s.items.length > 0);

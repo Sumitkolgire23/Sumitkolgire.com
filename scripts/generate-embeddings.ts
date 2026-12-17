@@ -3,16 +3,21 @@ import path from "path";
 import { pipeline } from "@huggingface/transformers";
 import { createClient } from "@supabase/supabase-js";
 import * as dotenv from "dotenv";
+import { PROFILE } from "../content/data/profile";
 
 dotenv.config({ path: ".env.local" });
 
+const LOCAL_ONLY = process.argv.includes("--local-only") || process.env.EMBEDDINGS_LOCAL_ONLY === "1";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+const supabaseAnonKey =
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  "";
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
-// Initialize Supabase Client. Try to use service role key for writing, fallback to anon key
+// Initialize Supabase Client only when not in --local-only mode
 const supabaseKey = serviceRoleKey || supabaseAnonKey;
-const supabase = (supabaseUrl && supabaseKey) ? createClient(supabaseUrl, supabaseKey) : null;
+const supabase = !LOCAL_ONLY && supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 
 // Chunker configuration
 const MAX_CHUNK_SIZE = 700;
@@ -117,7 +122,8 @@ async function run() {
       { file: "articles.json", type: "article" },
       { file: "perspectives.json", type: "perspective" },
       { file: "projects.json", type: "project" },
-      { file: "docs.json", type: "doc" }
+      { file: "docs.json", type: "doc" },
+      { file: "papers.json", type: "paper" },
     ];
     
     for (const { file, type } of contentTypes) {
@@ -134,10 +140,16 @@ async function run() {
         if (item.status === "draft") continue;
         
         const title = item.title;
+        const extraMeta =
+          type === "paper"
+            ? `${item.venue || ""} ${item.abstract || ""} ${(item.keywords || []).join(", ")} ${item.myRole || ""}`
+            : type === "project"
+              ? `${item.role || ""} ${item.period || ""} ${(item.metrics || []).join(" · ")} ${(item.stack || []).join(", ")}`
+              : "";
         const excerpt = item.excerpt || "";
         const bodyText = extractTextFromMDXBody(item.body || "");
         
-        const fullText = `${title}\n${excerpt}\n${bodyText}`;
+        const fullText = `${title}\n${excerpt}\n${extraMeta}\n${bodyText}`;
         const chunks = chunkText(fullText);
         
         console.log(`-> '${title}' split into ${chunks.length} chunks.`);
@@ -148,7 +160,7 @@ async function run() {
           const embedding = Array.from(output.data);
           
           allEmbeddings.push({
-            content_id: item.id, // e.g. "articles/hello-this-is-my-lab"
+            content_id: item.id ?? item.slug,
             content_type: type,
             chunk_index: i,
             chunk_content: chunk,
@@ -156,6 +168,29 @@ async function run() {
           });
         }
       }
+    }
+
+    // 2b. Index structured Profile / CV data
+    const profileSections = [
+      `Profile: ${PROFILE.identity.name} (${PROFILE.identity.location}). ${PROFILE.identity.headline} ${PROFILE.identity.summary}`,
+      `Education:\n${PROFILE.education.map((e) => `${e.degree} at ${e.institution} (${e.period})${e.grade ? ` — ${e.grade}` : ""}`).join("\n")}`,
+      `Experience:\n${PROFILE.experience.map((e) => `${e.role} at ${e.organization} (${e.period}): ${e.highlights.join(" ")}`).join("\n")}`,
+      `Skills:\n${PROFILE.skillGroups.map((g) => `${g.category}: ${g.items.join(", ")}`).join("\n")}`,
+      `Certifications & Achievements:\n${PROFILE.certifications.map((c) => `${c.title} (${c.issuer})`).join("; ")}\n${PROFILE.achievements.join("\n")}`,
+    ].join("\n\n");
+    const profileChunks = chunkText(profileSections);
+    console.log(`-> 'Profile / CV' split into ${profileChunks.length} chunks.`);
+    for (let i = 0; i < profileChunks.length; i++) {
+      const chunk = profileChunks[i];
+      const output = await extractor(chunk, { pooling: "mean", normalize: true });
+      const embedding = Array.from(output.data);
+      allEmbeddings.push({
+        content_id: "profile/sumit-kolgire",
+        content_type: "profile",
+        chunk_index: i,
+        chunk_content: chunk,
+        embedding,
+      });
     }
 
     // 3. Fetch and process public diary entries and ideas from Supabase (if client is active)

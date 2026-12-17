@@ -19,6 +19,42 @@ const nextConfig: NextConfig = {
   // pre-build step via the `prebuild` / `predev` npm scripts.
   turbopack: {},
 
+  // ── LEGACY DOUBLED-SLUG 301 REDIRECTS ───────────────────
+  async redirects() {
+    return [
+      {
+        source: "/articles/articles/:slug",
+        destination: "/articles/:slug",
+        statusCode: 301,
+      },
+      {
+        source: "/perspectives/perspectives/:slug",
+        destination: "/perspectives/:slug",
+        statusCode: 301,
+      },
+      {
+        source: "/projects/projects/:slug",
+        destination: "/projects/:slug",
+        statusCode: 301,
+      },
+      {
+        source: "/docs/docs/:slug",
+        destination: "/docs/:slug",
+        statusCode: 301,
+      },
+      {
+        source: "/papers/papers/:slug",
+        destination: "/research/:slug",
+        statusCode: 301,
+      },
+      {
+        source: "/research/papers/:slug",
+        destination: "/research/:slug",
+        statusCode: 301,
+      },
+    ];
+  },
+
   // ── SECURITY HEADERS ────────────────────────────────────
   async headers() {
     const strictCSP = [

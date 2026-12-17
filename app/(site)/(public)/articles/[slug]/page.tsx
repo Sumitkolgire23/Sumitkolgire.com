@@ -34,12 +34,16 @@ export async function generateMetadata({
   return {
     title: article.title,
     description: article.excerpt,
+    alternates: {
+      canonical: `/articles/${article.slug}`,
+    },
     openGraph: {
       title: article.title,
       description: article.excerpt,
       type: "article",
       publishedTime: article.date,
       modifiedTime: article.updated,
+      url: `/articles/${article.slug}`,
     },
   };
 }
@@ -110,7 +114,7 @@ export default async function ArticlePage({
                     "itemListElement": [
                       { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumitkolgire.com" },
                       { "@type": "ListItem", "position": 2, "name": "Articles", "item": "https://sumitkolgire.com/articles" },
-                      { "@type": "ListItem", "position": 3, "name": article.title, "item": `https://sumitkolgire.com/articles/${article.slug}` }
+                      { "@type": "ListItem", "position": 3, "name": article.title, "item": `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://sumitkolgire.com"}/articles/${article.slug}` }
                     ]
                   })
                 }}

@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 interface GraphNode extends d3.SimulationNodeDatum {
   id: string;
   label: string;
-  type: "article" | "perspective" | "project" | "doc" | "tag";
+  type: "article" | "perspective" | "project" | "doc" | "paper" | "tag";
   url: string;
   description?: string;
   tags?: string[];
@@ -62,6 +62,13 @@ const TYPE_COLORS = {
     hex: "#e8924a",
     shadow: "rgba(232, 146, 74, 0.4)",
   },
+  paper: {
+    border: "#a78bfa",
+    bg: "rgba(167, 139, 250, 0.15)",
+    text: "#a78bfa",
+    hex: "#a78bfa",
+    shadow: "rgba(167, 139, 250, 0.4)",
+  },
   tag: {
     border: "var(--gold)",
     bg: "rgba(200, 169, 110, 0.15)",
@@ -78,12 +85,12 @@ export function KnowledgeGraph() {
 
   // Filters & Interactivity states
   const [activeFilters, setActiveFilters] = useState<Set<string>>(
-    new Set(["article", "perspective", "project", "doc", "tag"])
+    new Set(["article", "perspective", "project", "doc", "paper", "tag"])
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<GraphNode[]>([]);
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
-  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const [, setHoveredNodeId] = useState<string | null>(null);
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
 
   // Fallback / explorer / minimap states
@@ -98,11 +105,6 @@ export function KnowledgeGraph() {
   const simulationRef = useRef<d3.Simulation<GraphNode, GraphLink> | null>(null);
   const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const minimapSvgRef = useRef<SVGSVGElement | null>(null);
-
-  // Helper Segment Extractor
-  const urlSlug = (pathSlug: string) => {
-    return pathSlug.split("/").pop() ?? pathSlug;
-  };
 
   // Detect mobile viewport
   useEffect(() => {
@@ -124,8 +126,9 @@ export function KnowledgeGraph() {
     const fetchSimilarity = async () => {
       setLoadingSimilarity(true);
       try {
-        const slugSegment = selectedNode.id.split(":").pop() || selectedNode.id;
-        const contentId = `${selectedNode.type}s/${slugSegment}`;
+        const contentId = selectedNode.id.includes("/")
+          ? selectedNode.id
+          : `${selectedNode.type}s/${selectedNode.id.split(":").pop() || selectedNode.id}`;
 
         const res = await fetch(`/api/graph/similarity?slug=${encodeURIComponent(contentId)}`);
         if (res.ok) {
@@ -161,8 +164,8 @@ export function KnowledgeGraph() {
 
   const getGraphNodeForSimilarDoc = (similarDocId: string, type: string) => {
     const slugSegment = similarDocId.split("/").pop();
-    const nodeId = `${type}:${slugSegment}`;
-    return data?.nodes.find((n) => n.id === nodeId);
+    const legacyNodeId = `${type}:${slugSegment}`;
+    return data?.nodes.find((n) => n.id === similarDocId || n.id === legacyNodeId);
   };
 
   // Mobile layout filtering
@@ -564,7 +567,7 @@ export function KnowledgeGraph() {
       d.fy = event.y;
     }
 
-    function dragended(event: any, d: GraphNode) {
+    function dragended(event: any) {
       if (!event.active) simulation.alphaTarget(0);
       // Keep node pinned at dragged spot
     }
@@ -647,6 +650,7 @@ export function KnowledgeGraph() {
   // UI helpers
   const getReadableType = (type: string) => {
     if (type === "doc") return "Document";
+    if (type === "paper") return "Paper";
     return type.charAt(0).toUpperCase() + type.slice(1);
   };
 

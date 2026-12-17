@@ -121,6 +121,7 @@ export function getAllTags() {
   getPerspectives().forEach(p => p.tags.forEach((t: string) => allTags.add(t)));
   getProjects().forEach(p => p.tags.forEach((t: string) => allTags.add(t)));
   getDocs().forEach(d => d.tags.forEach((t: string) => allTags.add(t)));
+  getPapers().forEach(p => p.keywords.forEach((k: string) => allTags.add(k)));
   
   return Array.from(allTags).sort();
 }
@@ -131,5 +132,6 @@ export function getContentByTag(tag: string) {
     perspectives: getPerspectives().filter(p => p.tags.includes(tag)),
     projects: getProjects().filter(p => p.tags.includes(tag)),
     docs: getDocs().filter(d => d.tags.includes(tag)),
+    papers: getPapers().filter(p => p.keywords.includes(tag)),
   };
 }

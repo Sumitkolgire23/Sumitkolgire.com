@@ -21,7 +21,20 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const pov = getPerspectiveBySlug(slug);
   if (!pov) return { title: "Not Found" };
-  return { title: pov.title, description: pov.excerpt };
+  return {
+    title: pov.title,
+    description: pov.excerpt,
+    alternates: {
+      canonical: `/perspectives/${pov.slug}`,
+    },
+    openGraph: {
+      title: pov.title,
+      description: pov.excerpt,
+      type: "article",
+      publishedTime: pov.date,
+      url: `/perspectives/${pov.slug}`,
+    },
+  };
 }
 
 function formatDate(iso: string) {
@@ -73,7 +86,7 @@ export default async function PerspectivePage({ params }: { params: Promise<{ sl
                     "itemListElement": [
                       { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumitkolgire.com" },
                       { "@type": "ListItem", "position": 2, "name": "Perspectives", "item": "https://sumitkolgire.com/perspectives" },
-                      { "@type": "ListItem", "position": 3, "name": pov.title, "item": `https://sumitkolgire.com/perspectives/${pov.slug}` }
+                      { "@type": "ListItem", "position": 3, "name": pov.title, "item": `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://sumitkolgire.com"}/perspectives/${pov.slug}` }
                     ]
                   })
                 }}
