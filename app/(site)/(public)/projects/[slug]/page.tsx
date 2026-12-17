@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProjectBySlug, getProjects } from "@/lib/velite";
+import { getProjectBySlug, getProjects, getPaperBySlug } from "@/lib/velite";
 import { MDXContent } from "@/components/mdx-content";
 import { TableOfContents } from "@/components/wabi/TableOfContents";
 import { ReactionBar } from "@/components/wabi/ReactionBar";
@@ -27,6 +27,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const project = getProjectBySlug(slug);
   if (!project) notFound();
+  const relatedPaper = project.paper ? getPaperBySlug(project.paper) : undefined;
 
   return (
     <>
@@ -121,11 +122,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
                     GitHub ↗
                   </a>
                 )}
-                {project.paper && (
+                {relatedPaper ? (
+                  <Link href={`/research/${relatedPaper.slug}`} style={{ fontFamily: "var(--mono)", fontSize: "0.72rem", color: "var(--gold)", letterSpacing: "0.04em", textDecoration: "none" }}>
+                    Paper: {relatedPaper.venue} →
+                  </Link>
+                ) : project.paper ? (
                   <Link href={`/research/${project.paper}`} style={{ fontFamily: "var(--mono)", fontSize: "0.72rem", color: "var(--gold)", letterSpacing: "0.04em", textDecoration: "none" }}>
                     Research Paper →
                   </Link>
-                )}
+                ) : null}
               </div>
             </div>
           </header>

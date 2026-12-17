@@ -1,4 +1,4 @@
-import { articles, perspectives, projects, docs } from "#site/content";
+import { articles, perspectives, projects, docs, papers } from "#site/content";
 
 // id = "<collection>/<slug>" (e.g. "articles/my-slug") for DB/embedding keys
 // slug = bare leaf slug (e.g. "my-slug") for URL routing
@@ -78,6 +78,21 @@ export function getDocs() {
 export function getDocBySlug(slug: string) {
   const leaf = urlSlug(slug);
   return getDocs().find((d) => d.slug === leaf);
+}
+
+// ── PAPERS ─────────────────────────────────────────────────────
+
+export function getPapers() {
+  return [...papers].sort(sortDesc);
+}
+
+export function getPaperBySlug(slug: string) {
+  const leaf = urlSlug(slug);
+  return getPapers().find((p) => p.slug === leaf);
+}
+
+export function getFeaturedPapers() {
+  return getPapers().filter((p) => p.featured);
 }
 
 /** Returns the URL-safe last segment of a Velite s.path() slug */

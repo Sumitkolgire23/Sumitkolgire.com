@@ -100,6 +100,44 @@ const docs = defineCollection({
     .transform(withIdentity),
 });
 
+const papers = defineCollection({
+  name: "Paper",
+  pattern: "papers/**/*.mdx",
+  schema: s
+    .object({
+      title: s.string(),
+      slug: s.path(),
+      authors: s.array(
+        s.object({
+          name: s.string(),
+          affiliation: s.string().optional(),
+          isMe: s.boolean().default(false),
+        })
+      ),
+      venue: s.string(),
+      venueType: s.enum(["journal", "conference", "preprint", "thesis", "report"]),
+      volume: s.string().optional(),
+      issue: s.string().optional(),
+      pages: s.string().optional(),
+      issn: s.string().optional(),
+      date: s.isodate(),
+      status: s.enum(["published", "accepted", "under-review", "preprint"]),
+      doi: s.string().optional(),
+      url: s.string().optional(),
+      pdf: s.string().optional(),
+      abstract: s.string(),
+      keywords: s.array(s.string()).default([]),
+      relatedProject: s.string().optional(),
+      myRole: s.string().optional(),
+      bibtex: s.string(),
+      featured: s.boolean().default(false),
+      metadata: s.metadata(),
+      body: s.mdx(),
+      toc: s.toc(),
+    })
+    .transform(withIdentity),
+});
+
 export default defineConfig({
   root: "content",
   output: {
@@ -109,5 +147,5 @@ export default defineConfig({
     name: "[name]-[hash:6].[ext]",
     clean: true,
   },
-  collections: { articles, perspectives, projects, docs },
+  collections: { articles, perspectives, projects, docs, papers },
 });
