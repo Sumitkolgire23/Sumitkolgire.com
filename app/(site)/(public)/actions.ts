@@ -1,8 +1,9 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { z } from "zod";
-import { createClient } from "@/utils/supabase/server";
+import { db } from "@/lib/db";
+import { reactions } from "@/db/schema";
 import { getClientIP, hashIP } from "@/lib/hash";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -33,19 +34,12 @@ export async function addReaction(postSlug: string, type: "like" | "idea" | "fir
       return { success: false, error: "Too many reactions. Try again later." };
     }
 
-    const cookieStore = await cookies();
-    const supabase = await createClient(cookieStore);
-
-    const { error } = await supabase.from("reactions").insert({
-      post_slug: parsed.data.postSlug,
+    await db.insert(reactions).values({
+      postSlug: parsed.data.postSlug,
       type: parsed.data.type,
-      ip_hash: ipHash,
+      ipHash,
     });
 
-    if (error) {
-      console.error("Failed to add reaction:", error);
-      return { success: false };
-    }
     return { success: true };
   } catch (err) {
     console.error("Reaction error:", err);

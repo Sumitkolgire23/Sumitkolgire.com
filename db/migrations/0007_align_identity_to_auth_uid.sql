@@ -76,7 +76,7 @@ END $$;
 
 CREATE INDEX IF NOT EXISTS ideas_user_id_idx ON public.ideas USING btree (user_id);
 
--- 5. Re-point all user_id FKs (and public.users.id) directly to auth.users(id)
+-- 5. Re-point all user_id FKs (and public.users.id) directly to auth.users(id) with ON DELETE RESTRICT
 ALTER TABLE public.audit_log DROP CONSTRAINT IF EXISTS audit_log_user_id_users_id_fk;
 ALTER TABLE public.diary_entries DROP CONSTRAINT IF EXISTS diary_entries_user_id_users_id_fk;
 ALTER TABLE public.goals DROP CONSTRAINT IF EXISTS goals_user_id_users_id_fk;
@@ -87,28 +87,28 @@ ALTER TABLE public.users DROP CONSTRAINT IF EXISTS users_id_users_id_fk;
 
 ALTER TABLE public.users
   ADD CONSTRAINT users_id_users_id_fk
-  FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE ON UPDATE NO ACTION;
+  FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE RESTRICT ON UPDATE NO ACTION;
 
 ALTER TABLE public.audit_log
   ADD CONSTRAINT audit_log_user_id_users_id_fk
-  FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE NO ACTION ON UPDATE NO ACTION;
+  FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE RESTRICT ON UPDATE NO ACTION;
 
 ALTER TABLE public.diary_entries
   ADD CONSTRAINT diary_entries_user_id_users_id_fk
-  FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE ON UPDATE NO ACTION;
+  FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE RESTRICT ON UPDATE NO ACTION;
 
 ALTER TABLE public.ideas
   ADD CONSTRAINT ideas_user_id_users_id_fk
-  FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE ON UPDATE NO ACTION;
+  FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE RESTRICT ON UPDATE NO ACTION;
 
 ALTER TABLE public.lab_entries
   ADD CONSTRAINT lab_entries_user_id_users_id_fk
-  FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE ON UPDATE NO ACTION;
+  FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE RESTRICT ON UPDATE NO ACTION;
 
 ALTER TABLE public.goals
   ADD CONSTRAINT goals_user_id_users_id_fk
-  FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE ON UPDATE NO ACTION;
+  FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE RESTRICT ON UPDATE NO ACTION;
 
 ALTER TABLE public.workspace_drafts
   ADD CONSTRAINT workspace_drafts_user_id_users_id_fk
-  FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE ON UPDATE NO ACTION;
+  FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE RESTRICT ON UPDATE NO ACTION;

@@ -24,7 +24,7 @@ const authUsers = authSchema.table("users", {
 export const users = pgTable("users", {
   id: uuid("id")
     .primaryKey()
-    .references(() => authUsers.id, { onDelete: "cascade" }),
+    .references(() => authUsers.id, { onDelete: "restrict" }),
   email: text("email").notNull().unique(),
   role: text("role").notNull().default("OWNER"), // OWNER | EDITOR
   name: text("name").notNull(),
@@ -41,7 +41,7 @@ export const diaryEntries = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
       .notNull()
-      .references(() => authUsers.id, { onDelete: "cascade" }),
+      .references(() => authUsers.id, { onDelete: "restrict" }),
     content: text("content").notNull(),
     mood: text("mood"), // breakthrough | chaos | stillness | reflection
     isPublic: boolean("is_public").default(false).notNull(),
@@ -66,7 +66,7 @@ export const ideas = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
       .notNull()
-      .references(() => authUsers.id, { onDelete: "cascade" }),
+      .references(() => authUsers.id, { onDelete: "restrict" }),
     content: text("content").notNull(),
     ripeness: text("ripeness").default("seed").notNull(), // seed | sprout | ripe | published
     tags: text("tags").array().default([]),
@@ -90,7 +90,7 @@ export const labEntries = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
       .notNull()
-      .references(() => authUsers.id, { onDelete: "cascade" }),
+      .references(() => authUsers.id, { onDelete: "restrict" }),
     type: text("type").notNull(),
     title: text("title"),
     content: jsonb("content"),
@@ -183,7 +183,7 @@ export const auditLog = pgTable(
   "audit_log",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id").references(() => authUsers.id),
+    userId: uuid("user_id").references(() => authUsers.id, { onDelete: "restrict" }),
     action: text("action").notNull(), // e.g. "DELETE_SUBSCRIBER", "PUBLISH_ARTICLE"
     target: text("target"), // e.g. subscriber email (hashed) or article slug
     metadata: jsonb("metadata"), // additional context
@@ -322,7 +322,7 @@ export const goals = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
-      .references(() => authUsers.id, { onDelete: "cascade" }),
+      .references(() => authUsers.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
     targetDate: timestamp("target_date"),
     isCompleted: boolean("is_completed").default(false).notNull(),
@@ -343,7 +343,7 @@ export const workspaceDrafts = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
       .notNull()
-      .references(() => authUsers.id, { onDelete: "cascade" }),
+      .references(() => authUsers.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
     content: text("content").notNull(),
     type: text("type").notNull(), // 'article' | 'perspective' | 'free_write'

@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
-const { mockSupabaseInsert } = vi.hoisted(() => ({
-  mockSupabaseInsert: vi.fn().mockResolvedValue({ error: null }),
-}));
+const { mockDbValues, mockDbInsert } = vi.hoisted(() => {
+  const mockDbValues = vi.fn().mockResolvedValue(undefined);
+  const mockDbInsert = vi.fn().mockReturnValue({ values: mockDbValues });
+  return { mockDbValues, mockDbInsert };
+});
 
 vi.mock("@/lib/rate-limit", async () => {
   const actual = await vi.importActual<typeof import("@/lib/rate-limit")>("@/lib/rate-limit");
@@ -18,10 +20,10 @@ vi.mock("next/headers", () => ({
   headers: vi.fn().mockResolvedValue(new Headers({ "x-real-ip": "203.0.113.1" })),
 }));
 
-vi.mock("@/utils/supabase/server", () => ({
-  createClient: vi.fn().mockResolvedValue({
-    from: vi.fn().mockReturnValue({ insert: mockSupabaseInsert }),
-  }),
+vi.mock("@/lib/db", () => ({
+  db: {
+    insert: mockDbInsert,
+  },
 }));
 
 import { POST as askPost } from "@/app/api/ai/ask/route";
@@ -60,19 +62,19 @@ describe("Input validation — AI & public routes", () => {
   it("addReaction rejects invalid type and invalid postSlug before touching DB", async () => {
     const badType = await addReaction("articles/hello-world", "invalid" as "like");
     expect(badType).toEqual({ success: false });
-    expect(mockSupabaseInsert).not.toHaveBeenCalled();
+    expect(mockDbInsert).not.toHaveBeenCalled();
 
     const badSlugTraversal = await addReaction("../admin", "like");
     expect(badSlugTraversal).toEqual({ success: false });
-    expect(mockSupabaseInsert).not.toHaveBeenCalled();
+    expect(mockDbInsert).not.toHaveBeenCalled();
 
     const badSlugTooLong = await addReaction("a".repeat(121), "fire");
     expect(badSlugTooLong).toEqual({ success: false });
-    expect(mockSupabaseInsert).not.toHaveBeenCalled();
+    expect(mockDbInsert).not.toHaveBeenCalled();
 
     const badSlugChars = await addReaction("hello world!", "idea");
     expect(badSlugChars).toEqual({ success: false });
-    expect(mockSupabaseInsert).not.toHaveBeenCalled();
+    expect(mockDbInsert).not.toHaveBeenCalled();
   });
 
   it("addReaction accepts valid slugs (single segment and prefixed Velite slugs)", async () => {
@@ -81,7 +83,7 @@ describe("Input validation — AI & public routes", () => {
 
     const r2 = await addReaction("articles/hello-this-is-my-lab", "fire");
     expect(r2).toEqual({ success: true });
-    expect(mockSupabaseInsert).toHaveBeenCalledTimes(2);
+    expect(mockDbValues).toHaveBeenCalledTimes(2);
   });
 
   it("jsonLd escapes < characters to prevent script tag breakout", () => {

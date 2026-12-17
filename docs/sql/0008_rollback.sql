@@ -1,5 +1,7 @@
 -- Emergency rollback script for migration 0008_enable_rls.sql
 -- Kept in docs/sql/ (outside db/migrations/) so Drizzle migrator never runs it automatically.
+-- Note: For full 0002-0008 database rollback (removing new tables/constraints), restore from
+-- the pre-migration encrypted backup (docs/RESTORE.md) rather than relying on this script alone.
 
 BEGIN;
 
@@ -12,6 +14,8 @@ DROP POLICY IF EXISTS ideas_owner_all ON public.ideas;
 DROP POLICY IF EXISTS lab_entries_public_read ON public.lab_entries;
 DROP POLICY IF EXISTS lab_entries_owner_all ON public.lab_entries;
 DROP POLICY IF EXISTS reactions_anon_insert ON public.reactions;
+
+DROP FUNCTION IF EXISTS public.is_owner();
 
 ALTER TABLE public.users              DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.subscribers        DISABLE ROW LEVEL SECURITY;
