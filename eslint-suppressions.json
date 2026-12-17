@@ -32,11 +32,6 @@
       "count": 1
     }
   },
-  "app/(site)/(public)/articles/[slug]/page.tsx": {
-    "@next/next/no-html-link-for-pages": {
-      "count": 1
-    }
-  },
   "app/(site)/(public)/docs/[slug]/page.tsx": {
     "@next/next/no-html-link-for-pages": {
       "count": 1
@@ -44,11 +39,6 @@
   },
   "app/(site)/(public)/docs/page.tsx": {
     "react/no-unescaped-entities": {
-      "count": 1
-    }
-  },
-  "app/(site)/(public)/perspectives/[slug]/page.tsx": {
-    "@next/next/no-html-link-for-pages": {
       "count": 1
     }
   },

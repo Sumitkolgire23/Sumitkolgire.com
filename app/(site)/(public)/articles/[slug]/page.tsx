@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import React from "react";
 import { getArticleBySlug, getArticles, urlSlug } from "@/lib/velite";
+import { jsonLd } from "@/lib/json-ld";
 import { getSemanticRelatedPosts } from "@/lib/semantic";
 import { generateInsightBadge } from "@/lib/ai-helper";
 import { MDXContent } from "@/components/mdx-content";
@@ -104,7 +105,7 @@ export default async function ArticlePage({
               <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{
-                  __html: JSON.stringify({
+                  __html: jsonLd({
                     "@context": "https://schema.org",
                     "@type": "BreadcrumbList",
                     "itemListElement": [
@@ -305,7 +306,7 @@ export default async function ArticlePage({
               padding: "0 1.25rem 2rem",
             }}
           >
-            <a
+            <Link
               href="/articles"
               style={{
                 fontFamily: "var(--mono)",
@@ -316,7 +317,7 @@ export default async function ArticlePage({
               }}
             >
               ← All articles
-            </a>
+            </Link>
           </div>
         </article>
 

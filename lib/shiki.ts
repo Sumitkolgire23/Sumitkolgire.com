@@ -2,6 +2,15 @@ import { createHighlighter, Highlighter } from "shiki";
 
 let highlighterPromise: Promise<Highlighter> | null = null;
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export function getHighlighter(): Promise<Highlighter> {
   if (!highlighterPromise) {
     highlighterPromise = createHighlighter({
@@ -30,7 +39,7 @@ export async function highlight(code: string, lang: string): Promise<string> {
       lang,
       theme: "github-dark-dimmed",
     });
-  } catch (err) {
+  } catch {
     // Fallback if language is not supported or highlighter fails
     try {
       return hl.codeToHtml(code, {
@@ -38,7 +47,7 @@ export async function highlight(code: string, lang: string): Promise<string> {
         theme: "github-dark-dimmed",
       });
     } catch {
-      return `<pre><code>${code}</code></pre>`;
+      return `<pre><code>${escapeHtml(code)}</code></pre>`;
     }
   }
 }

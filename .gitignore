@@ -30,10 +30,15 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env — commit .env.example only, never .env.local
-.env.local
-.env.production
-.env.*.local
+# env — commit .env.example only, never .env or .env.*
+.env
+.env.*
+!.env.example
+
+# audit scratch files — never commit
+*.audit-backup
+*.pre-audit-fix
+*audit*.json
 
 # velite compiled output
 

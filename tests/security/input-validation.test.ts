@@ -26,6 +26,7 @@ vi.mock("@/utils/supabase/server", () => ({
 
 import { POST as askPost } from "@/app/api/ai/ask/route";
 import { addReaction } from "@/app/(site)/(public)/actions";
+import { jsonLd } from "@/lib/json-ld";
 
 describe("Input validation — AI & public routes", () => {
   beforeEach(() => {
@@ -81,5 +82,11 @@ describe("Input validation — AI & public routes", () => {
     const r2 = await addReaction("articles/hello-this-is-my-lab", "fire");
     expect(r2).toEqual({ success: true });
     expect(mockSupabaseInsert).toHaveBeenCalledTimes(2);
+  });
+
+  it("jsonLd escapes < characters to prevent script tag breakout", () => {
+    const out = jsonLd({ name: "</script><script>alert(1)</script>" });
+    expect(out).not.toContain("<");
+    expect(out).toContain("\\u003c/script>");
   });
 });

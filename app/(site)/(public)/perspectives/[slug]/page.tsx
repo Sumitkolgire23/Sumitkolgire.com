@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPerspectiveBySlug, getPerspectives, urlSlug } from "@/lib/velite";
+import { jsonLd } from "@/lib/json-ld";
 import { MDXContent } from "@/components/mdx-content";
 import { InkDivider } from "@/components/wabi/InkDivider";
 import { TableOfContents } from "@/components/wabi/TableOfContents";
@@ -67,7 +68,7 @@ export default async function PerspectivePage({ params }: { params: Promise<{ sl
               <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{
-                  __html: JSON.stringify({
+                  __html: jsonLd({
                     "@context": "https://schema.org",
                     "@type": "BreadcrumbList",
                     "itemListElement": [
@@ -175,9 +176,9 @@ export default async function PerspectivePage({ params }: { params: Promise<{ sl
           </div>
 
           <div style={{ maxWidth: "var(--content-width)", margin: "0 auto", padding: "0 1.25rem 2rem" }}>
-            <a href="/perspectives" style={{ fontFamily: "var(--mono)", fontSize: "0.75rem", color: "var(--ink-mid)", textDecoration: "none", letterSpacing: "0.04em" }}>
+            <Link href="/perspectives" style={{ fontFamily: "var(--mono)", fontSize: "0.75rem", color: "var(--ink-mid)", textDecoration: "none", letterSpacing: "0.04em" }}>
               ← All perspectives
-            </a>
+            </Link>
           </div>
         </article>
 
