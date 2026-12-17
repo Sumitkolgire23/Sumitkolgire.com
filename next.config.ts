@@ -13,11 +13,6 @@ const nextConfig: NextConfig = {
         hostname: "res.cloudinary.com",
         pathname: "/**",
       },
-      {
-        protocol: "https",
-        hostname: "cdn.sanity.io",
-        pathname: "/**",
-      },
     ],
     formats: ["image/avif", "image/webp"],
   },
@@ -36,7 +31,8 @@ const nextConfig: NextConfig = {
       `script-src 'self' 'unsafe-inline'${devEval}`,
       "style-src 'self' 'unsafe-inline'",
       "font-src 'self'",
-      "img-src 'self' data: blob: https://cdn.sanity.io https://res.cloudinary.com",
+      // Add https://cdn.sanity.io to img-src only when a public page renders Sanity images.
+      "img-src 'self' data: blob: https://res.cloudinary.com",
       "media-src 'self' https://res.cloudinary.com",
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
       "frame-src 'self'",
