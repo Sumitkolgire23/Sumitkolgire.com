@@ -97,6 +97,7 @@ export default function ProjectsPage() {
               Featured
             </div>
             <div
+              className="projects-featured-grid"
               style={{
                 display: "grid",
                 gridTemplateColumns: featured.length > 1 ? "1fr 1fr" : "1fr",
@@ -259,6 +260,9 @@ export default function ProjectsPage() {
 
       <style>{`
         @media (max-width: 768px) {
+          .projects-featured-grid {
+            grid-template-columns: 1fr !important;
+          }
           .proj-row-dark {
             grid-template-columns: 1fr !important;
             gap: 10px !important;

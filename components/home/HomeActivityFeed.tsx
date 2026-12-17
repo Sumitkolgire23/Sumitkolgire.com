@@ -403,8 +403,12 @@ export function HomeActivityFeed({
     };
   }, []);
 
-  // 4. Client-side Realtime Systems log simulator (Injects dynamic events every 6s)
+  // 4. Seed fallback system logs post-mount (avoids SSR/client clock hydration mismatch) and inject periodic updates
   useEffect(() => {
+    const seedTimer = setTimeout(() => {
+      setEvents((prev) => (prev.length > 0 ? prev : getSystemLogs()));
+    }, 0);
+
     const interval = setInterval(() => {
       const randomLog = DIAGNOSTIC_POOL[Math.floor(Math.random() * DIAGNOSTIC_POOL.length)];
       const isSys = randomLog.includes("[OK]") || randomLog.includes("[INFO]");
@@ -424,7 +428,10 @@ export function HomeActivityFeed({
       });
     }, 7000);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(seedTimer);
+      clearInterval(interval);
+    };
   }, []);
 
   // Helper relative date formatter
@@ -500,7 +507,7 @@ export function HomeActivityFeed({
   const weeks = contributions?.weeks || [];
   const monthLabels = getMonthLabels(weeks);
   const totalContributions = contributions?.total || 0;
-  const activeEvents = events.length > 0 ? events : getSystemLogs();
+  const activeEvents = events;
 
   return (
     <section
