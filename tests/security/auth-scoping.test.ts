@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
-const { mockCheckOwner, mockResolveOwnerDbUserId, mockSupabaseChain, mockDbChain } = vi.hoisted(() => {
+const { mockCheckOwner, mockSupabaseChain, mockDbChain } = vi.hoisted(() => {
   const mockCheckOwner = vi.fn();
-  const mockResolveOwnerDbUserId = vi.fn().mockResolvedValue("11111111-1111-4111-8111-111111111111");
 
   const supabaseQueryResult = {
     data: [{ id: "22222222-2222-4222-8222-222222222222", tags: ["seed"], created_at: "2026-01-01T00:00:00Z" }],
@@ -65,7 +64,7 @@ const { mockCheckOwner, mockResolveOwnerDbUserId, mockSupabaseChain, mockDbChain
   mockDbChain.set.mockReturnValue(mockDbChain);
   mockDbChain.delete.mockReturnValue(mockDbChain);
 
-  return { mockCheckOwner, mockResolveOwnerDbUserId, mockSupabaseChain, mockDbChain };
+  return { mockCheckOwner, mockSupabaseChain, mockDbChain };
 });
 
 vi.mock("@/lib/auth", async () => {
@@ -73,7 +72,6 @@ vi.mock("@/lib/auth", async () => {
   return {
     ...actual,
     checkOwner: mockCheckOwner,
-    resolveOwnerDbUserId: mockResolveOwnerDbUserId,
   };
 });
 

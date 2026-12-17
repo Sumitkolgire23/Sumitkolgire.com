@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { workspaceDrafts } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { redirect } from "next/navigation";
-import { checkOwner, resolveOwnerDbUserId } from "@/lib/auth";
+import { checkOwner } from "@/lib/auth";
 import { ScriptoriumWorkspaceClient } from "./ScriptoriumWorkspaceClient";
 
 export const dynamic = "force-dynamic";
@@ -13,11 +13,7 @@ export default async function ScriptoriumWorkspacePage() {
     redirect(owner.status === 401 ? "/login" : "/");
   }
 
-  // 1. Resolve local user.id from our database
-  const userId = await resolveOwnerDbUserId(owner.user);
-  if (!userId) {
-    redirect("/login");
-  }
+  const userId = owner.user.id;
 
   // 2. Fetch all drafts ordered by last saved descending
   let drafts = await db

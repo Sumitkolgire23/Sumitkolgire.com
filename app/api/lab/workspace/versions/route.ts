@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { workspaceDrafts, draftVersions } from "@/db/schema";
 import { eq, and, desc, asc, inArray } from "drizzle-orm";
-import { checkOwner, ownerDenied, resolveOwnerDbUserId } from "@/lib/auth";
+import { checkOwner, ownerDenied } from "@/lib/auth";
 import { serverError } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -13,10 +13,7 @@ export async function GET(request: NextRequest) {
   if (!owner.ok) return ownerDenied(owner)!;
 
   try {
-    const userId = await resolveOwnerDbUserId(owner.user);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const userId = owner.user.id;
 
     const { searchParams } = new URL(request.url);
     const draftId = searchParams.get("draftId");
@@ -56,10 +53,7 @@ export async function POST(request: NextRequest) {
   if (!owner.ok) return ownerDenied(owner)!;
 
   try {
-    const userId = await resolveOwnerDbUserId(owner.user);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const userId = owner.user.id;
 
     const { draftId, content } = (await request.json()) as {
       draftId?: string;

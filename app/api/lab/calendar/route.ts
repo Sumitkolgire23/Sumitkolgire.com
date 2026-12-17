@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { scheduledPosts } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { checkOwner, ownerDenied, resolveOwnerDbUserId } from "@/lib/auth";
+import { checkOwner, ownerDenied } from "@/lib/auth";
 import { serverError } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -26,10 +26,6 @@ export async function PATCH(request: NextRequest) {
     const dateVal = new Date(newDate);
 
     if (itemType === "scheduled") {
-      const userId = await resolveOwnerDbUserId(owner.user);
-      if (!userId) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-      }
       const updated = await db
         .update(scheduledPosts)
         .set({ publishAt: dateVal })

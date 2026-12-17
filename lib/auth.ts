@@ -2,10 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { User, SupabaseClient } from "@supabase/supabase-js";
-import { eq } from "drizzle-orm";
 import { createClient } from "@/utils/supabase/server";
-import { db } from "@/lib/db";
-import { users } from "@/db/schema";
 
 export type OwnerResult =
   | { ok: true; user: User; supabase: SupabaseClient }
@@ -51,34 +48,4 @@ export function ownerDenied(r: OwnerResult): NextResponse | null {
     { error: r.status === 401 ? "Unauthorized" : "Forbidden" },
     { status: r.status }
   );
-}
-
-/**
- * Resolves the internal Drizzle `users.id` for an authenticated owner.
- * Auto-provisions the OWNER row if it doesn't exist yet.
- */
-export async function resolveOwnerDbUserId(user: User): Promise<string | null> {
-  if (!user.email) return null;
-  const email = user.email.toLowerCase();
-
-  const existing = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.email, email))
-    .limit(1);
-
-  if (existing[0]) {
-    return existing[0].id;
-  }
-
-  const inserted = await db
-    .insert(users)
-    .values({
-      email,
-      role: "OWNER",
-      name: (user.user_metadata?.full_name as string | undefined) || "Sumit Kolgire",
-    })
-    .returning({ id: users.id });
-
-  return inserted[0]?.id ?? null;
 }

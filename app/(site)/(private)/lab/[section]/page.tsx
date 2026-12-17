@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { checkOwner } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { pageViews } from "@/db/schema";
 import { createLabEntry, importResearchEntry } from "@/app/(site)/(private)/lab/actions";
 import { ResearchUploadZone } from "@/components/lab/ResearchUploadZone";
 import { IdeasKanbanView } from "@/components/lab/IdeasKanbanView";
@@ -74,9 +76,11 @@ export default async function SectionFeedPage({
 
   /* ── PUBLISHED VIEW ─────────────────────────────────── */
   if (meta.isPublished) {
-    const { data: viewData } = await supabase.from("page_views").select("slug, count");
-    const viewsMap = new Map(viewData?.map((v) => [v.slug, v.count]) || []);
-    const totalViews = viewData?.reduce((acc, row) => acc + (row.count || 0), 0) || 0;
+    const viewData = await db
+      .select({ slug: pageViews.slug, count: pageViews.count })
+      .from(pageViews);
+    const viewsMap = new Map(viewData.map((v) => [v.slug, v.count]));
+    const totalViews = viewData.reduce((acc, row) => acc + (row.count || 0), 0);
 
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);

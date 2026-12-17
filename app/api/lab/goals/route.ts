@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { goals } from "@/db/schema";
 import { eq, and, desc, asc } from "drizzle-orm";
-import { checkOwner, ownerDenied, resolveOwnerDbUserId } from "@/lib/auth";
+import { checkOwner, ownerDenied } from "@/lib/auth";
 import { serverError } from "@/lib/http";
 import { z } from "zod";
 
@@ -28,10 +28,7 @@ export async function GET() {
   if (!owner.ok) return ownerDenied(owner)!;
 
   try {
-    const userId = await resolveOwnerDbUserId(owner.user);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const userId = owner.user.id;
 
     const allGoals = await db
       .select()
@@ -51,10 +48,7 @@ export async function POST(request: NextRequest) {
   if (!owner.ok) return ownerDenied(owner)!;
 
   try {
-    const userId = await resolveOwnerDbUserId(owner.user);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const userId = owner.user.id;
 
     const body = await request.json().catch(() => null);
     const parsed = createGoalSchema.safeParse(body);
@@ -90,10 +84,7 @@ export async function PATCH(request: NextRequest) {
   if (!owner.ok) return ownerDenied(owner)!;
 
   try {
-    const userId = await resolveOwnerDbUserId(owner.user);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const userId = owner.user.id;
 
     const body = await request.json().catch(() => null);
     const parsed = patchGoalSchema.safeParse(body);
@@ -135,10 +126,7 @@ export async function DELETE(request: NextRequest) {
   if (!owner.ok) return ownerDenied(owner)!;
 
   try {
-    const userId = await resolveOwnerDbUserId(owner.user);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const userId = owner.user.id;
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
