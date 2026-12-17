@@ -137,6 +137,11 @@ import {
   POST as versionsPost,
 } from "@/app/api/lab/workspace/versions/route";
 import { PATCH as calendarPatch } from "@/app/api/lab/calendar/route";
+import {
+  GET as collectionsGet,
+  POST as collectionsPost,
+  DELETE as collectionsDelete,
+} from "@/app/api/lab/collections/route";
 import { PATCH as siteConfigPatch } from "@/app/api/site/config/route";
 
 import { createIdea } from "@/app/(site)/(private)/ideas/actions";
@@ -344,6 +349,33 @@ const OWNER_ROUTE_CASES: RouteCase[] = [
         })
       ),
     successStatuses: [201],
+  },
+  {
+    name: "GET /api/lab/collections",
+    call: () => collectionsGet(),
+    successStatuses: [200],
+  },
+  {
+    name: "POST /api/lab/collections",
+    call: () =>
+      collectionsPost(
+        new NextRequest("http://localhost/api/lab/collections", {
+          method: "POST",
+          body: JSON.stringify({ name: "Reading Queue" }),
+          headers: { "content-type": "application/json" },
+        })
+      ),
+    successStatuses: [201],
+  },
+  {
+    name: "DELETE /api/lab/collections",
+    call: () =>
+      collectionsDelete(
+        new NextRequest(`http://localhost/api/lab/collections?id=${VALID_UUID}`, {
+          method: "DELETE",
+        })
+      ),
+    successStatuses: [200],
   },
   {
     name: "PATCH /api/lab/calendar",
