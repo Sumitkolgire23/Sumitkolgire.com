@@ -2,18 +2,15 @@
 
 import { useState, useEffect } from "react";
 import { getFeatureFlags } from "@/lib/features";
+import { PROFILE } from "@/content/data/profile";
 
-const IDENTITIES = [
-  "AI/ML engineer.",
-  "Multi-agent systems researcher.",
-  "Builder of things that think.",
-];
+const IDENTITIES = PROFILE.identity.identities;
 
 export function TypedIdentity() {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(IDENTITIES[0]);
   const [identityIndex, setIdentityIndex] = useState(0);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isWaiting, setIsWaiting] = useState(false);
+  const [isWaiting, setIsWaiting] = useState(true);
 
   useEffect(() => {
     // Skip typing animations if typewriter flag is disabled

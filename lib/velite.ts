@@ -95,6 +95,20 @@ export function getFeaturedPapers() {
   return getPapers().filter((p) => p.featured);
 }
 
+/**
+ * Total words written across published articles, perspectives, docs, and papers (excluding projects).
+ */
+export function getTotalWrittenWords(): number {
+  const sumWords = (items: { wordCount?: number }[]) =>
+    items.reduce((acc, item) => acc + (item.wordCount ?? 0), 0);
+  return (
+    sumWords(getArticles()) +
+    sumWords(getPerspectives()) +
+    sumWords(getDocs()) +
+    sumWords(getPapers())
+  );
+}
+
 /** Returns the URL-safe last segment of a Velite s.path() slug */
 export { urlSlug };
 

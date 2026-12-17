@@ -26,7 +26,7 @@ export function SocialShare({ title, className = "" }: SocialShareProps) {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
+    } catch {
       console.error("Failed to copy url.");
     }
   };
@@ -44,7 +44,7 @@ export function SocialShare({ title, className = "" }: SocialShareProps) {
   };
 
   const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
-    `"${title}" by @Sumitkolgire`
+    `"${title}" — Sumit Kolgire`
   )}&url=${encodeURIComponent(shareUrl)}`;
 
   const linkedInUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`;

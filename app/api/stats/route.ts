@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { _getPublicDiaryWordCount, _getDiaryStreak } from "@/lib/public-data";
-import { getProjects } from "@/lib/velite";
+import { getProjects, getTotalWrittenWords } from "@/lib/velite";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { getClientIP, hashIP } from "@/lib/hash";
 
@@ -18,10 +18,12 @@ export async function GET(request: NextRequest) {
       return rateLimitResponse(limitResult.reset);
     }
 
-    const [wordCount, streak] = await Promise.all([
+    const [diaryWordCount, streak] = await Promise.all([
       _getPublicDiaryWordCount(),
       _getDiaryStreak(),
     ]);
+
+    const wordCount = getTotalWrittenWords() + diaryWordCount;
 
     const activeProjects = getProjects().filter(
       (p) => p.projectStatus === "active" || p.projectStatus === "experimental"
