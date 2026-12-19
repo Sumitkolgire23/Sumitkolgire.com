@@ -48,6 +48,7 @@ jobs:
           NEXT_PUBLIC_SANITY_API_VERSION: "2024-01-01"
           # IP_HASH_SALT not needed in CI build (guard only throws in runtime)
           IP_HASH_SALT: "ci-build-stub"
+          DATABASE_URL: "postgresql://localhost:5432/ci"
         run: npm run analyze
 
       - name: Bundle size check
