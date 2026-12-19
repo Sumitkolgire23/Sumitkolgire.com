@@ -112,7 +112,7 @@ vi.mock("@/lib/safe-fetch", async () => {
   };
 });
 
-import { PUBLIC_CONFIG_KEYS } from "@/app/api/site/config/route";
+import { PUBLIC_CONFIG_KEYS } from "@/app/api/site/config/public-keys";
 import { POST as assistPost } from "@/app/api/ai/assist/route";
 import { POST as autotagPost } from "@/app/api/ai/autotag/route";
 import { POST as expandIdeaPost } from "@/app/api/ai/expand-idea/route";

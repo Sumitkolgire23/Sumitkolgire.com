@@ -5,17 +5,9 @@ import { eq, inArray } from "drizzle-orm";
 import { checkOwner, ownerDenied } from "@/lib/auth";
 import { serverError } from "@/lib/http";
 import { z } from "zod";
+import { PUBLIC_CONFIG_KEYS } from "./public-keys";
 
 export const dynamic = "force-dynamic";
-
-// Allowed public configuration keys safe to expose without authentication
-export const PUBLIC_CONFIG_KEYS = [
-  "currently_building",
-  "hero_status",
-  "maintenance_mode",
-  "site_tagline",
-  "about_headline",
-] as const;
 
 const patchConfigSchema = z.object({
   key: z.enum(PUBLIC_CONFIG_KEYS),
