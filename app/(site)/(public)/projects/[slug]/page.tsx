@@ -5,6 +5,7 @@ import { getProjectBySlug, getProjects, getPaperBySlug } from "@/lib/velite";
 import { MDXContent } from "@/components/mdx-content";
 import { TableOfContents } from "@/components/wabi/TableOfContents";
 import { ReactionBar } from "@/components/wabi/ReactionBar";
+import { jsonLd } from "@/lib/json-ld";
 import { PROFILE } from "@/content/data/profile";
 
 export function generateStaticParams() {
@@ -77,11 +78,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(projectJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLd(projectJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbJsonLd) }}
       />
       <div 
         className="reader-grid" 

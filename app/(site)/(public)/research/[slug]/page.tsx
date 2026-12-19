@@ -7,6 +7,7 @@ import { MDXContent } from "@/components/mdx-content";
 import { TableOfContents } from "@/components/wabi/TableOfContents";
 import { ReactionBar } from "@/components/wabi/ReactionBar";
 import { SocialShare } from "@/components/ui/SocialShare";
+import { jsonLd } from "@/lib/json-ld";
 import { PaperActions } from "./PaperActions";
 
 export function generateStaticParams() {
@@ -127,11 +128,11 @@ export default async function PaperDetailPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(scholarlyJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLd(scholarlyJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbJsonLd) }}
       />
 
       <div

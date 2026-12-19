@@ -4,6 +4,7 @@ import path from "path";
 import Link from "next/link";
 import { PROFILE, getStudyYearLabel } from "@/content/data/profile";
 import { getPapers, getProjects } from "@/lib/velite";
+import { jsonLd } from "@/lib/json-ld";
 import { PrintCvButton } from "./PrintCvButton";
 
 export const metadata: Metadata = {
@@ -60,7 +61,7 @@ export default function CvPage() {
     <main className="cv-root" style={{ background: "var(--bg)", minHeight: "100vh" }}>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLd(personJsonLd) }}
       />
 
       {/* ── HEADER & SUMMARY ─────────────────────────────────────── */}

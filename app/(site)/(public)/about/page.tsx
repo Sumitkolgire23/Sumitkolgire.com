@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PROFILE, getStudyYearLabel } from "@/content/data/profile";
+import { jsonLd } from "@/lib/json-ld";
 
 export const metadata: Metadata = {
   title: `About — ${PROFILE.identity.shortName}`,
@@ -52,7 +53,7 @@ export default function AboutPage() {
     <main style={{ background: "var(--bg)", minHeight: "100vh" }}>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLd(personJsonLd) }}
       />
 
       {/* ── HERO ─────────────────────────────────────────────────── */}
