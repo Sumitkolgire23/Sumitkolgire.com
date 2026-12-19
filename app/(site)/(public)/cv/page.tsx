@@ -129,7 +129,6 @@ export default function CvPage() {
             </div>
 
             <div className="no-print" style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
-              {/* TODO(sumit): add Sumit_Kolgire_Resume.pdf (without phone/signature) into website/public/ */}
               {hasResumePdf ? (
                 <a
                   href="/Sumit_Kolgire_Resume.pdf"
