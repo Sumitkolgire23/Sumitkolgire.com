@@ -40,6 +40,7 @@ jobs:
         env:
           # Stub required env vars so the build doesn't crash
           # Real secrets live in Vercel — never commit them here
+          DATABASE_URL: "postgresql://localhost:5432/ci"
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           NEXT_PUBLIC_SITE_URL: "https://sumitkolgire.com"
