@@ -27,6 +27,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Velite — generate content
+        run: npx velite build
+
       - name: TypeScript — type check
         run: npx tsc --noEmit
 
