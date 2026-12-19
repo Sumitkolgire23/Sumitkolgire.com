@@ -21,7 +21,20 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const pov = getPerspectiveBySlug(slug);
   if (!pov) return { title: "Not Found" };
-  return { title: pov.title, description: pov.excerpt };
+  return {
+    title: pov.title,
+    description: pov.excerpt,
+    alternates: {
+      canonical: `/perspectives/${pov.slug}`,
+    },
+    openGraph: {
+      title: pov.title,
+      description: pov.excerpt,
+      type: "article",
+      publishedTime: pov.date,
+      url: `/perspectives/${pov.slug}`,
+    },
+  };
 }
 
 function formatDate(iso: string) {
@@ -35,8 +48,8 @@ export default async function PerspectivePage({ params }: { params: Promise<{ sl
 
   // Fetch semantic related posts and dynamic AI insight badge
   const [related, insight] = await Promise.all([
-    getSemanticRelatedPosts(pov.slug, 3),
-    generateInsightBadge(pov.title, pov.excerpt, pov.slug),
+    getSemanticRelatedPosts(pov.id, 3),
+    generateInsightBadge(pov.title, pov.excerpt, pov.id),
   ]);
 
   return (
@@ -73,7 +86,7 @@ export default async function PerspectivePage({ params }: { params: Promise<{ sl
                     "itemListElement": [
                       { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumitkolgire.com" },
                       { "@type": "ListItem", "position": 2, "name": "Perspectives", "item": "https://sumitkolgire.com/perspectives" },
-                      { "@type": "ListItem", "position": 3, "name": pov.title, "item": `https://sumitkolgire.com/perspectives/${pov.slug}` }
+                      { "@type": "ListItem", "position": 3, "name": pov.title, "item": `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://sumitkolgire.com"}/perspectives/${pov.slug}` }
                     ]
                   })
                 }}
@@ -169,7 +182,7 @@ export default async function PerspectivePage({ params }: { params: Promise<{ sl
             <MDXContent code={pov.body} />
             
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "20px", marginTop: "3rem", borderTop: "1px solid var(--border)", paddingTop: "1.5rem" }}>
-              <ReactionBar postSlug={pov.slug} />
+              <ReactionBar postSlug={pov.id} />
               <SocialShare title={pov.title} />
             </div>
           </div>

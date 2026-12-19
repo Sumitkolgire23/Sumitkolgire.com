@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { SearchInput } from "@/components/wabi/SearchInput";
 
@@ -20,6 +20,15 @@ export function DocsListing({ allDocs, allTags }: DocsListingProps) {
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 799px)");
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const filteredDocs = useMemo(() => {
     let result = allDocs;
@@ -54,7 +63,11 @@ export function DocsListing({ allDocs, allTags }: DocsListingProps) {
     }} className="articles-grid">
       
       {/* ── SIDEBAR (Sticky on Desktop) ───────────────────── */}
-      <aside className={`filters-sidebar ${isMobileFiltersOpen ? 'open' : ''}`}>
+      <aside
+        className={`filters-sidebar ${isMobileFiltersOpen ? "open" : "closed"}`}
+        aria-hidden={isMobileViewport && !isMobileFiltersOpen ? true : undefined}
+        inert={isMobileViewport && !isMobileFiltersOpen ? true : undefined}
+      >
         <div style={{ position: "sticky", top: "100px", display: "flex", flexDirection: "column", gap: "32px" }}>
           
           <div className="mobile-filters-header hidden-desktop">
@@ -218,11 +231,15 @@ export function DocsListing({ allDocs, allTags }: DocsListingProps) {
             z-index: 9999;
             padding: 24px;
             transform: translateY(100%);
-            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            visibility: hidden;
+            pointer-events: none;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.3s;
             overflow-y: auto;
           }
           .filters-sidebar.open {
             transform: translateY(0);
+            visibility: visible;
+            pointer-events: auto;
           }
           .mobile-filters-header {
             display: flex;

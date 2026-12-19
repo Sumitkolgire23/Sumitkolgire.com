@@ -1,18 +1,32 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getDocBySlug, getDocs, urlSlug } from "@/lib/velite";
+import { getDocBySlug, getDocs } from "@/lib/velite";
 import { MDXContent } from "@/components/mdx-content";
 import { TableOfContents } from "@/components/wabi/TableOfContents";
 
 export function generateStaticParams() {
-  return getDocs().map((d) => ({ slug: urlSlug(d.slug) }));
+  return getDocs().map((d) => ({ slug: d.slug }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const doc = getDocBySlug(slug);
   if (!doc) return { title: "Not Found" };
-  return { title: doc.title, description: doc.excerpt };
+  return {
+    title: doc.title,
+    description: doc.excerpt,
+    alternates: {
+      canonical: `/docs/${doc.slug}`,
+    },
+    openGraph: {
+      title: doc.title,
+      description: doc.excerpt,
+      type: "article",
+      publishedTime: doc.date,
+      url: `/docs/${doc.slug}`,
+    },
+  };
 }
 
 export default async function DocPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -84,9 +98,9 @@ export default async function DocPage({ params }: { params: Promise<{ slug: stri
           </div>
 
           <div style={{ maxWidth: "var(--content-width)", margin: "0 auto", padding: "0 1.25rem 2rem" }}>
-            <a href="/docs" style={{ fontFamily: "var(--mono)", fontSize: "0.75rem", color: "var(--ink-mid)", textDecoration: "none" }}>
+            <Link href="/docs" style={{ fontFamily: "var(--mono)", fontSize: "0.75rem", color: "var(--ink-mid)", textDecoration: "none" }}>
               ← All docs
-            </a>
+            </Link>
           </div>
         </article>
 

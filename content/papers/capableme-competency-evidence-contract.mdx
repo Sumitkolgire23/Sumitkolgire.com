@@ -1,0 +1,63 @@
+---
+title: "CapableMe: A Competency-Evidence Contract Architecture for Adaptive Interview Coaching"
+authors:
+  - name: "Sumit Kolgire"
+    affiliation: "Zeal College of Engineering and Research, Pune"
+    isMe: true
+  - name: "Amin Mistary"
+    affiliation: "Zeal College of Engineering and Research, Pune"
+    isMe: false
+  - name: "Sohan Kambale"
+    affiliation: "Zeal College of Engineering and Research, Pune"
+    isMe: false
+  - name: "Venkatesh Shinde"
+    affiliation: "Zeal College of Engineering and Research, Pune"
+    isMe: false
+venue: "International Journal of Creative Research Thoughts (IJCRT)"
+venueType: journal
+volume: "14"
+issue: "11"
+pages: "h988-h1003"
+issn: "2320-2882"
+date: 2026-11-01
+status: published
+# TODO(sumit): add DOI if IJCRT assigns one and drop PDF into content-import/papers/ to enable embedded PDF in /papers/IJCRT2611800.pdf
+url: "https://ijcrt.org/viewpaperforall.php?paper=IJCRT2611800"
+abstract: "AI-assisted interview practice already includes conversational interviewers, résumé-aware preparation tools and automated scoring, so bundling these features cannot count as a research contribution on its own. This paper presents CapableMe, a role-configurable interview-coaching framework built on the Competency-Evidence Contract Architecture (CECA). CECA keeps reviewed role configuration apart from candidate-session execution, and a typed, versioned contract links each competency and question intent to the expected evidence, the transcript spans actually observed, the rubric decision, the permitted feedback and the next practice action. Three deterministic services put the design into operation: CENS schedules questions around evidence that is still unresolved; EFSA validates evidence and decides whether a criterion is scored, clarified, sent for review or left unscored; and RACE chooses reviewed coaching interventions tied to approved evidence gaps. An append-only lineage ledger and five assurance gates provide traceability and keep model use bounded. A reference implementation of the three decision kernels passes 13 synthetic unit tests, which check local software behaviour only. The paper contributes a reproducible architecture, its algorithms and a validation protocol for formative interview coaching."
+keywords:
+  - AI Interview Coaching
+  - Competency-Evidence Contract
+  - Adaptive Question Selection
+  - Evidence Provenance
+  - Selective Assessment
+  - Role Packs
+relatedProject: capableme
+myRole: "Research Lead & Backend Engineer — led the research on adaptive AI-based virtual interview frameworks and built the backend services for personalised question generation, adaptive difficulty, and answer evaluation."
+bibtex: |
+  @article{kolgire2026capableme,
+    title={CapableMe: A Competency-Evidence Contract Architecture for Adaptive Interview Coaching},
+    author={Kolgire, Sumit and Mistary, Amin and Kambale, Sohan and Shinde, Venkatesh},
+    journal={International Journal of Creative Research Thoughts (IJCRT)},
+    volume={14},
+    number={11},
+    pages={h988--h1003},
+    year={2026},
+    month={November},
+    issn={2320-2882},
+    url={https://ijcrt.org/viewpaperforall.php?paper=IJCRT2611800}
+  }
+featured: true
+---
+
+{/* TODO(sumit): expand plain-language summary and key findings once full paper PDF is added to content-import/papers/ */}
+
+## Plain-Language Summary
+
+CapableMe separates reviewed role expectations from live interview session execution via the **Competency-Evidence Contract Architecture (CECA)**. Rather than treating an LLM interviewer as an opaque conversational scorer, every competency and question intent is bound by a typed, versioned contract linking expected evidence, observed transcript spans, rubric decisions, permitted feedback, and next practice actions.
+
+## Core Architecture Components
+
+- **CENS (Competency-Evidence Need Scheduler)** — Schedules follow-up questions around competency evidence that remains unresolved.
+- **EFSA (Evidence-First Selective Assessment)** — Validates observed transcript evidence and decides whether each criterion is scored, clarified, sent for review, or left unscored.
+- **RACE (Risk-Aware Coaching Engine)** — Selects reviewed coaching interventions grounded in approved evidence gaps.
+- **Lineage & Assurance** — An append-only lineage ledger and five assurance gates keep model behavior traceable and bounded.

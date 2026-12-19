@@ -6,6 +6,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { getFeatureFlags } from "@/lib/features";
 import { createClient } from "@/utils/supabase/client";
 import { SparklineChart } from "@/components/ui/SparklineChart";
+import { PROFILE, getStudyYearLabel } from "@/content/data/profile";
 
 interface HomeStatsBarProps {
   streak: number;
@@ -18,6 +19,8 @@ export function HomeStatsBar({
   projectCount,
   totalWords,
 }: HomeStatsBarProps) {
+  const studyYear = getStudyYearLabel();
+  const primaryDegree = PROFILE.education[0];
   // Live states for Realtime updates
   const [liveProjects, setLiveProjects] = useState(projectCount);
   const [liveStreak, setLiveStreak] = useState(streak);
@@ -52,7 +55,7 @@ export function HomeStatsBar({
 
     if (!checkAnimations || reducedMotion) {
       if (projectsRef.current) projectsRef.current.textContent = String(liveProjects);
-      if (streakRef.current) streakRef.current.textContent = String(liveStreak);
+      if (streakRef.current) streakRef.current.textContent = liveStreak > 0 ? String(liveStreak) : "—";
       if (wordsRef.current) wordsRef.current.textContent = liveWords.toLocaleString();
       
       prevProjects.current = liveProjects;
@@ -82,22 +85,26 @@ export function HomeStatsBar({
     // Streak count-up
     let streakAnim: any;
     if (streakRef.current) {
-      const streakObj = { val: prevStreak.current };
-      streakAnim = gsap.to(streakObj, {
-        val: liveStreak,
-        duration: 1.2,
-        ease: organicEase,
-        onUpdate: () => {
-          if (streakRef.current) {
-            streakRef.current.textContent = String(Math.floor(streakObj.val));
-          }
-        },
-        scrollTrigger: {
-          trigger: streakRef.current,
-          start: "top 95%",
-          toggleActions: "play none none none",
-        },
-      });
+      if (liveStreak <= 0) {
+        streakRef.current.textContent = "—";
+      } else {
+        const streakObj = { val: prevStreak.current };
+        streakAnim = gsap.to(streakObj, {
+          val: liveStreak,
+          duration: 1.2,
+          ease: organicEase,
+          onUpdate: () => {
+            if (streakRef.current) {
+              streakRef.current.textContent = String(Math.floor(streakObj.val));
+            }
+          },
+          scrollTrigger: {
+            trigger: streakRef.current,
+            start: "top 95%",
+            toggleActions: "play none none none",
+          },
+        });
+      }
     }
 
     // Words count-up
@@ -235,17 +242,19 @@ export function HomeStatsBar({
               <SparklineChart data={[2, 3, 3, 4, 4, 5, 5, liveProjects]} color="var(--seal)" />
             </div>
 
-            {/* 2. Educational Progress (Static) */}
+            {/* 2. Educational Progress (Derived from profile.ts) */}
             <div
               style={{ flex: 1, padding: "24px 28px", borderRight: "1px solid var(--border)", transition: "background .25s", cursor: "default" }}
               onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,.02)")}
               onMouseLeave={e => ((e.currentTarget as HTMLElement).style.background = "")}
             >
-              <div style={{ fontFamily: "var(--serif)", fontSize: "2.2rem", fontStyle: "italic", color: "var(--text)", lineHeight: 1, marginBottom: "5px" }}>3rd</div>
+              <div style={{ fontFamily: "var(--serif)", fontSize: "2.2rem", fontStyle: "italic", color: "var(--text)", lineHeight: 1, marginBottom: "5px" }}>{studyYear}</div>
               <div style={{ fontFamily: "var(--mono)", fontSize: "9px", color: "var(--text3)", letterSpacing: ".12em", textTransform: "uppercase" }}>
                 Year engineering
               </div>
-              <div style={{ fontSize: "11px", color: "var(--text4)", marginTop: "2px" }}>B.E. AI/ML · 2023–2027</div>
+              <div style={{ fontSize: "11px", color: "var(--text4)", marginTop: "2px" }}>
+                B.E. AI/ML · {primaryDegree?.startDate.slice(0, 4)}–{primaryDegree?.endDate.slice(0, 4)}
+              </div>
             </div>
 
             {/* 3. Live Words Written Count */}
@@ -283,14 +292,14 @@ export function HomeStatsBar({
                     <text fontFamily="'Geist Mono',monospace" fontSize="4" fill="#c41e3a" textAnchor="middle" x="14" y="20" letterSpacing=".5">active</text>
                   </svg>
                   <div style={{ fontFamily: "var(--serif)", fontSize: "2.1rem", fontStyle: "italic", color: "var(--text)", lineHeight: 1 }}>
-                    <span ref={streakRef}>0</span>
+                    <span ref={streakRef}>{liveStreak > 0 ? liveStreak : "—"}</span>
                   </div>
                 </div>
                 <div style={{ fontFamily: "var(--mono)", fontSize: "9px", color: "var(--text3)", letterSpacing: ".12em", textTransform: "uppercase" }}>
                   Lab diary streak
                 </div>
                 <div style={{ fontSize: "11px", color: "var(--text4)", marginTop: "2px" }}>
-                  {liveStreak > 0 ? "Daily publishing active" : "Keep writing"}
+                  {liveStreak > 0 ? "Daily publishing active" : "No active streak"}
                 </div>
               </div>
               <SparklineChart data={[0, 1, 2, 4, 1, 0, 3, liveStreak]} color="var(--moss)" />

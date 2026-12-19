@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { getArticleBySlug, getPerspectiveBySlug, getProjectBySlug, getDocBySlug, urlSlug } from "@/lib/velite";
+import { getArticleBySlug, getPerspectiveBySlug, getProjectBySlug, getDocBySlug, getPaperBySlug, urlSlug } from "@/lib/velite";
 import { generateRelatedConnection } from "./ai-helper";
 
 interface ChunkNode {
@@ -32,8 +32,8 @@ function loadDocEmbeddings(): DocEmbedding[] {
     // Group chunks by content_id
     const groups: Record<string, { type: string; embeddings: number[][] }> = {};
     chunks.forEach((c) => {
-      // Only relate static articles, perspectives, projects, docs
-      if (c.content_type === "idea" || c.content_type === "diary") return;
+      // Only relate static articles, perspectives, projects, docs, papers
+      if (c.content_type === "idea" || c.content_type === "diary" || c.content_type === "profile") return;
       
       const normalizedId = urlSlug(c.content_id);
       if (!groups[normalizedId]) {
@@ -128,6 +128,7 @@ export async function getSemanticRelatedPosts(
     else if (match.type === "perspective") item = getPerspectiveBySlug(match.id);
     else if (match.type === "project") item = getProjectBySlug(match.id);
     else if (match.type === "doc") item = getDocBySlug(match.id);
+    else if (match.type === "paper") item = getPaperBySlug(match.id);
 
     if (item) {
       // Fetch dynamic or cached connection reason

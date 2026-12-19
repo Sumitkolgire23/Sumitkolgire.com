@@ -30,12 +30,12 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env — commit .env.example only, never .env.local
-.env.local
-.env.production
-.env.*.local
+# env — commit .env.example only, never real env files
+.env*
+!.env.example
 
 # velite compiled output
+.velite/
 
 
 # drizzle generated migrations (optional — remove if you want to commit them)
@@ -51,6 +51,7 @@ next-env.d.ts
 
 # Documentation
 Documentation/
+Docfiles/
 .vercel
 
 # Scratch directory

@@ -11,6 +11,7 @@ import { X } from "lucide-react";
 
 type Project = {
   slug: string;
+  code?: string;
   title: string;
   excerpt?: string;
   projectStatus?: string;
@@ -81,7 +82,7 @@ export function HomeProjects({ projects }: { projects: Project[] }) {
         {/* Header */}
         <div className="reveal" style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "44px", paddingBottom: "14px", borderBottom: "1px solid var(--border)" }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: "14px" }}>
-            <span style={{ fontFamily: "var(--serif)", fontSize: "2.8rem", fontStyle: "italic", color: "rgba(255,255,255,.04)", lineHeight: 1 }}>03</span>
+            <span style={{ fontFamily: "var(--serif)", fontSize: "2.8rem", fontStyle: "italic", color: "rgba(255,255,255,.04)", lineHeight: 1 }}>04</span>
             <div>
               <span className="section-title" style={{ fontSize: "1.05rem", fontWeight: 500, color: "var(--text)" }}>Projects</span>
               <span style={{ display: "block", fontFamily: "var(--mono)", fontSize: "9px", color: "var(--text3)", marginTop: "3px", letterSpacing: ".1em", textTransform: "uppercase" }}>Active builds · Living lab</span>
@@ -135,7 +136,7 @@ export function HomeProjects({ projects }: { projects: Project[] }) {
 
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", gap: "10px" }}>
                   <div style={{ fontFamily: "var(--mono)", fontSize: "9.5px", color: "var(--text4)", letterSpacing: ".15em" }}>
-                    [SK-00{i + 1}]
+                    [{proj.code ?? `SK-00${i + 1}`}]
                   </div>
                   <ProjectStatusBadge status={proj.projectStatus as any ?? "active"} />
                 </div>

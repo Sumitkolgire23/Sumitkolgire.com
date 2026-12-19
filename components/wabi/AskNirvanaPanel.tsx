@@ -244,9 +244,11 @@ export function AskNirvanaPanel() {
 
       {/* Sliding Chat Panel Container */}
       <div
+        aria-hidden={!isOpen ? true : undefined}
+        inert={!isOpen ? true : undefined}
         className={cn(
-          "fixed top-0 right-0 h-full w-full sm:w-[480px] bg-bg3/95 backdrop-blur-md border-l border-border z-[500] shadow-2xl flex flex-col transition-transform duration-300 transform",
-          isOpen ? "translate-x-0" : "translate-x-full"
+          "fixed top-0 right-0 h-full w-full sm:w-[480px] bg-bg3/95 backdrop-blur-md border-l border-border z-[500] shadow-2xl flex flex-col transition-all duration-300 transform",
+          isOpen ? "translate-x-0 visible pointer-events-auto" : "translate-x-full invisible pointer-events-none"
         )}
       >
         {/* Header */}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MagneticButton } from "@/components/ui/MagneticButton";
+import { PROFILE } from "@/content/data/profile";
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -31,9 +32,11 @@ export function SiteFooter() {
               { href: "/articles",     label: "Writing" },
               { href: "/perspectives", label: "Perspectives" },
               { href: "/projects",     label: "Projects" },
+              { href: "/research",     label: "Research" },
               { href: "/docs",         label: "Docs" },
               { href: "/resources",    label: "Resources" },
               { href: "/about",        label: "About" },
+              { href: "/cv",           label: "CV" },
             ].map(({ href, label }) => (
               <li key={href}>
                 <Link
@@ -67,16 +70,16 @@ export function SiteFooter() {
         <nav aria-label="Social links">
           <ul role="list" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "6px", alignItems: "flex-end" }}>
             {[
-              { href: "https://github.com/sumitkolgire",        label: "GitHub"   },
-              { href: "https://twitter.com/sumitkolgire",       label: "Twitter"  },
-              { href: "https://linkedin.com/in/sumitkolgire",   label: "LinkedIn" },
+              { href: PROFILE.identity.links.github,   label: "GitHub"   },
+              { href: PROFILE.identity.links.linkedin, label: "LinkedIn" },
+              { href: `mailto:${PROFILE.identity.email}`, label: "Email" },
             ].map(({ href, label }) => (
               <li key={href}>
                 <MagneticButton strength={0.2}>
                   <a
                     href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    target={href.startsWith("mailto:") ? undefined : "_blank"}
+                    rel={href.startsWith("mailto:") ? undefined : "noopener noreferrer"}
                     className="footer-link underline-draw social-link-glow"
                     style={{ fontFamily: "var(--mono)", fontSize: "10px", color: "var(--text3)", textDecoration: "none", letterSpacing: "0.06em", transition: "color 0.2s", display: "inline-block", padding: "2px 6px" }}
                   >

@@ -34,12 +34,16 @@ export async function generateMetadata({
   return {
     title: article.title,
     description: article.excerpt,
+    alternates: {
+      canonical: `/articles/${article.slug}`,
+    },
     openGraph: {
       title: article.title,
       description: article.excerpt,
       type: "article",
       publishedTime: article.date,
       modifiedTime: article.updated,
+      url: `/articles/${article.slug}`,
     },
   };
 }
@@ -64,8 +68,8 @@ export default async function ArticlePage({
 
   // Fetch semantic related posts and dynamic AI insight badge
   const [related, insight] = await Promise.all([
-    getSemanticRelatedPosts(article.slug, 3),
-    generateInsightBadge(article.title, article.excerpt, article.slug),
+    getSemanticRelatedPosts(article.id, 3),
+    generateInsightBadge(article.title, article.excerpt, article.id),
   ]);
 
   return (
@@ -110,7 +114,7 @@ export default async function ArticlePage({
                     "itemListElement": [
                       { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://sumitkolgire.com" },
                       { "@type": "ListItem", "position": 2, "name": "Articles", "item": "https://sumitkolgire.com/articles" },
-                      { "@type": "ListItem", "position": 3, "name": article.title, "item": `https://sumitkolgire.com/articles/${article.slug}` }
+                      { "@type": "ListItem", "position": 3, "name": article.title, "item": `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://sumitkolgire.com"}/articles/${article.slug}` }
                     ]
                   })
                 }}
@@ -292,7 +296,7 @@ export default async function ArticlePage({
             <MDXContent code={article.body} />
             
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "20px", marginTop: "3rem", borderTop: "1px solid var(--border)", paddingTop: "1.5rem" }}>
-              <ReactionBar postSlug={article.slug} />
+              <ReactionBar postSlug={article.id} />
               <SocialShare title={article.title} />
             </div>
           </div>

@@ -1,0 +1,38 @@
+---
+title: "Image Caption Generator"
+code: SK-006
+date: 2025-03-15
+period: "Jan 2025 – Mar 2025"
+role: "ML Engineer"
+excerpt: "CNN-LSTM image captioning pipeline (InceptionV3 + LSTM) trained on Flickr8k with beam-search decoding and served from a FastAPI /caption inference endpoint."
+tags:
+  - ml
+  - deep-learning
+  - computer-vision
+  - nlp
+  - python
+  - fastapi
+status: published
+projectStatus: completed
+stack:
+  - Python
+  - TensorFlow
+  - Keras
+  - InceptionV3
+  - LSTM
+  - FastAPI
+metrics:
+  - "Trained on Flickr8k (8,000 images, 40,000 captions)"
+  - "Beam-search caption decoding"
+  - "FastAPI /caption REST inference endpoint"
+githubUrl: https://github.com/Sumitkolgire23/Image-Caption-Generator
+---
+
+An end-to-end multimodal deep learning project pairing convolutional visual feature extraction with recurrent sequence decoding, exposed as a production-ready inference API.
+
+## Architecture & Pipeline
+
+- **Visual Encoder** — Extracts image feature embeddings using **InceptionV3** (TensorFlow/Keras).
+- **Sequence Decoder** — Generates natural-language captions via an **LSTM** network trained on the **Flickr8k** dataset (**8,000 images, 40,000 captions**).
+- **Beam-Search Decoding** — Improves caption coherence over greedy decoding by exploring top candidate sequences.
+- **Inference Service** — Wrapped in a lightweight **FastAPI** service exposing a `/caption` endpoint.

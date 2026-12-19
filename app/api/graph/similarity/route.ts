@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import fs from "fs";
 import path from "path";
-import { getArticles, getPerspectives, getProjects, getDocs, urlSlug } from "@/lib/velite";
+import { getArticles, getPerspectives, getProjects, getDocs, getPapers } from "@/lib/velite";
 import { getClientIP, hashIP } from "@/lib/hash";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { serverError } from "@/lib/http";
@@ -105,12 +105,13 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    // Load Velite document titles and URLs
+    // Load Velite document titles and URLs (keyed by content id "<collection>/<slug>")
     const docMap = new Map<string, { title: string; url: string }>();
-    getArticles().forEach((a) => docMap.set(a.slug, { title: a.title, url: `/articles/${urlSlug(a.slug)}` }));
-    getPerspectives().forEach((p) => docMap.set(p.slug, { title: p.title, url: `/perspectives/${urlSlug(p.slug)}` }));
-    getProjects().forEach((p) => docMap.set(p.slug, { title: p.title, url: `/projects/${urlSlug(p.slug)}` }));
-    getDocs().forEach((d) => docMap.set(d.slug, { title: d.title, url: `/docs/${urlSlug(d.slug)}` }));
+    getArticles().forEach((a) => docMap.set(a.id, { title: a.title, url: `/articles/${a.slug}` }));
+    getPerspectives().forEach((p) => docMap.set(p.id, { title: p.title, url: `/perspectives/${p.slug}` }));
+    getProjects().forEach((p) => docMap.set(p.id, { title: p.title, url: `/projects/${p.slug}` }));
+    getDocs().forEach((d) => docMap.set(d.id, { title: d.title, url: `/docs/${d.slug}` }));
+    getPapers().forEach((p) => docMap.set(p.id, { title: p.title, url: `/research/${p.slug}` }));
 
     const formattedResults = results
       .map((r) => {

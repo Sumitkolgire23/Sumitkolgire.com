@@ -205,7 +205,9 @@ Instructions:
    - Articles: /articles/[slug]
    - Perspectives: /perspectives/[slug]
    - Projects: /projects/[slug]
+   - Research Papers: /research/[slug]
    - Docs: /docs/[slug]
+   - Profile / CV: /cv (for profile/sumit-kolgire)
    - Diary: /lab-diary (no slug)
    - Ideas: /ideas (no slug)
    Example:

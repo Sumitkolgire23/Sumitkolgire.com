@@ -11,6 +11,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { getFeatureFlags } from "@/lib/features";
 import { MagneticButton } from "@/components/ui/MagneticButton";
 import { GlowCard } from "@/components/ui/GlowCard";
+import { PROFILE } from "@/content/data/profile";
 
 export function HomeHero() {
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -309,10 +310,7 @@ export function HomeHero() {
             marginBottom: "44px",
           }}
         >
-          A third-year AI/ML engineering student from Pune.
-          I write about multi-agent architectures, raw experiment failures,
-          and the future of intelligence. No trend-chasing.
-          Deep work, documented honestly.
+          {PROFILE.identity.headline}
         </p>
 
         <div
@@ -354,6 +352,25 @@ export function HomeHero() {
               }}
             >
               View projects
+            </Link>
+          </MagneticButton>
+          <MagneticButton strength={0.25}>
+            <Link
+              href="/cv"
+              className="cta-glow-scale"
+              style={{
+                fontFamily: "var(--mono)",
+                fontSize: "11px",
+                color: "var(--text2)",
+                padding: "10px 22px",
+                border: "1px solid var(--border2)",
+                textDecoration: "none",
+                letterSpacing: ".08em",
+                display: "inline-block",
+                background: "transparent",
+              }}
+            >
+              Resume / CV
             </Link>
           </MagneticButton>
         </div>
