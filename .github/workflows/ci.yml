@@ -21,11 +21,14 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Generate Velite content
+        run: npm run prebuild
 
       - name: TypeScript — type check
         run: npx tsc --noEmit
@@ -45,6 +48,7 @@ jobs:
           NEXT_PUBLIC_SANITY_API_VERSION: "2024-01-01"
           # IP_HASH_SALT not needed in CI build (guard only throws in runtime)
           IP_HASH_SALT: "ci-build-stub"
+          DATABASE_URL: "postgresql://localhost:5432/ci"
         run: npm run analyze
 
       - name: Bundle size check
